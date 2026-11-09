@@ -31,7 +31,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * metadata of the URL requested (RFC 9728), and a Link to the storage, whose
  * URI a client asks a token for (LWS Core, Authorization Server Discovery).
  * A refusal of a valid token stays a 403, or becomes a 404 when
- * lws.settings:conceal_existence is set (§9.5). A change the database gave up
+ * lws.settings:conceal_existence is set (§9.7). A change the database gave up
  * on because of concurrent ones, a deadlock for example, is a 503 with
  * Retry-After rather than a 500.
  */

@@ -352,6 +352,51 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
   }
 
   /**
+   * Tests a create in a container that does not exist (LWS Core §9.2, §9.7).
+   *
+   * The drafts of 9 November 2026 (w3c/lws-protocol #263) give it the Target
+   * Not Found outcome, 404, and say a create adds one resource to one
+   * existing container. Whoever may create at that URI is told 404 and
+   * nothing is created on the way: alice, who controls the storage, bob
+   * within a policy for bob, and the public within one of its own. Whoever
+   * may not is refused as anywhere else there: 403, or 404 when existence is
+   * concealed, and 401 without a token.
+   */
+  public function testCreateInMissingContainer(): void {
+    $text = ['Content-Type' => 'text/plain'];
+    // The core's example: "test" posted to a container that does not exist.
+    $this->assertProblem($this->as(self::ALICE, 'POST', self::ROOT . 'notes/', $text, 'test'), 404, self::ROOT . 'notes/');
+    $this->assertSame(404, $this->statusOf(self::ALICE, 'POST', self::ROOT . 'notes/deeper/', $text, 'test'));
+    $this->assertSame(404, $this->statusOf(self::ALICE, 'POST', self::ROOT . 'notes/', ['Link' => self::CONTAINER]));
+    $this->assertSame(404, $this->statusOf(self::ALICE, 'PUT', self::ROOT . 'notes/n1', $text, 'test'));
+
+    $this->share(self::BOB, ['create', 'read'], 'StorageResource', [self::SHARED]);
+    $this->assertProblem($this->as(self::BOB, 'POST', self::SHARED . 'missing/', $text, 'test'), 404, self::SHARED . 'missing/');
+    $this->assertSame(404, $this->statusOf(self::BOB, 'POST', self::SHARED . 'missing/deeper/', $text, 'test'));
+    // Outside that policy bob is refused, as bob would be were it there.
+    $this->assertProblem($this->as(self::BOB, 'POST', self::ROOT . 'private/missing/', $text, 'test'), 403, self::ROOT . 'private/missing/');
+    // Without a token, the challenge.
+    $anonymous = $this->as(NULL, 'POST', self::SHARED . 'missing/', $text, 'test');
+    $this->assertSame(401, $anonymous->getStatusCode());
+    $this->assertStringContainsString('resource_metadata=', (string) $anonymous->headers->get('WWW-Authenticate'));
+
+    // The public, within a policy of its own.
+    $this->share(AccessPolicy::PUBLIC, ['create'], 'StorageResource', [self::SHARED . 'sub/']);
+    $this->assertSame(404, $this->statusOf(NULL, 'POST', self::SHARED . 'sub/missing/', $text, 'test'));
+    $this->assertSame(201, $this->statusOf(NULL, 'POST', self::SHARED . 'sub/', $text, 'test'));
+
+    // Concealed, bob's refusal reads as an absence.
+    $this->config('lws.settings')->set('conceal_existence', TRUE)->save();
+    $this->assertProblem($this->as(self::BOB, 'POST', self::ROOT . 'private/missing/', $text, 'test'), 404, self::ROOT . 'private/missing/');
+
+    // Nothing was created on the way.
+    $this->assertSame([['private/', 'shared/'], 2], $this->listing(self::ALICE, self::ROOT));
+    $this->assertSame([['a.txt', 'b.png', 'd.html', 'sub/'], 4], $this->listing(self::ALICE, self::SHARED));
+    $this->assertSame(404, $this->statusOf(self::ALICE, 'GET', self::SHARED . 'missing/'));
+    $this->assertSame(404, $this->statusOf(self::ALICE, 'GET', self::SHARED . 'sub/missing/'));
+  }
+
+  /**
    * Tests the Share form and who may use it.
    */
   public function testShareForm(): void {

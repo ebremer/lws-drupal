@@ -8,7 +8,7 @@ specifications define around them.
 |---|---|
 | **Status** | Draft for review. Nothing is implemented yet |
 | **Date** | 2026-10-07 |
-| **Spec baseline** | LWS Core **W3C Working Draft, 19 October 2026** ([`WD-lws10-core-20261019`](https://www.w3.org/TR/2026/WD-lws10-core-20261019/)), the text of `w3c/lws-protocol` @ `9a08ff6` ("Define how resources move between containers", #237). The companion drafts as they stood at that commit; see [§2](#2-specification-baseline) |
+| **Spec baseline** | LWS Core **W3C Working Draft, 9 November 2026** ([`WD-lws10-core-20261109`](https://www.w3.org/TR/2026/WD-lws10-core-20261109/)), the text of `w3c/lws-protocol` @ `db64f56` (#263, a create in a missing container is *Target Not Found*, and #281, section references). The companion drafts as they stood at that commit; see [§2](#2-specification-baseline) |
 | **Target platform** | Drupal `^11.3` (PHP 8.3+, Symfony 7). Avoids APIs deprecated for Drupal 12 |
 | **How to review** | Decisions that need your sign-off are tagged **[D1]…[D15]** and gathered in [§13](#13-decisions-for-review). Open questions are in [§14](#14-open-questions) |
 
@@ -70,14 +70,14 @@ These may become later steps; see [§14](#14-open-questions).
 
 | Document | Version used | Module |
 |---|---|---|
-| [lws10-core](https://www.w3.org/TR/2026/WD-lws10-core-20261019/) | **WD 2026-10-19** | `lws_storage`, `lws_authz` |
+| [lws10-core](https://www.w3.org/TR/2026/WD-lws10-core-20261109/) | **WD 2026-11-09** (the WD of 2026-10-23 carried #263 alone; section numbers as in 2026-10-19's) | `lws_storage`, `lws_authz` |
 | [lws10-authn-ssi-cid](https://www.w3.org/TR/lws10-authn-ssi-cid/) | WD 2026-10-15 (wording only since 2026-09-21; covers `did:key` and `did:web` subjects) | `lws_authz` |
 | [lws10-authn-openid](https://www.w3.org/TR/lws10-authn-openid/) | WD 2026-10-15 (wording only since 2026-08-03) | `lws_authz` |
-| [lws10-authn-saml](https://www.w3.org/TR/lws10-authn-saml/) | WD 2026-10-15 (wording and the example's XML only since 2026-08-03) | `lws_authz` (later step) |
+| [lws10-authn-saml](https://www.w3.org/TR/lws10-authn-saml/) | WD 2026-11-09 (wording and the example's XML only since 2026-08-03) | `lws_authz` (later step) |
 | lws10-authn-ssi-did-key | Discontinued 2026-09-18; subsumed by SSI-CID | not implemented on its own |
-| [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/) | ED @ `9a08ff6` (unchanged since `ef02548`) | `lws_notify` |
-| [lws10-index](https://w3c.github.io/lws-protocol/lws10-index/) | ED @ `9a08ff6` (unchanged since `ef02548`) | `lws_index` |
-| [lws10-vocab](https://w3c.github.io/lws-protocol/lws10-vocab/) | `vocabulary.yml` @ `9a08ff6` (includes `StorageResource`, and `MoveResource`, `appliesTo` and `preservesIdentifier`) | `lws` |
+| [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/) | ED @ `db64f56` (unchanged since `ef02548`) | `lws_notify` |
+| [lws10-index](https://w3c.github.io/lws-protocol/lws10-index/) | ED @ `db64f56` (unchanged since `ef02548`) | `lws_index` |
+| [lws10-vocab](https://w3c.github.io/lws-protocol/lws10-vocab/) | `vocabulary.yml` @ `db64f56` (unchanged since `9a08ff6`: includes `StorageResource`, and `MoveResource`, `appliesTo` and `preservesIdentifier`) | `lws` |
 
 Section numbers below (§5.2.1 and so on) are those of the core Working Draft.
 
@@ -2466,10 +2466,35 @@ re-read with their new URIs until `drush lws:index:rebuild`.
   - 764 tests (53 of them new) pass on SQLite, MySQL 8.4, MariaDB 11.8 and PostgreSQL 17; phpcs
     and phpstan (level 8) are clean.
 
+**R2. The drafts of 9 November 2026.** The core Working Draft `WD-lws10-core-20261109`
+(`w3c/lws-protocol` @ `db64f56`; the Working Draft of 23 October carried #263 alone) and the SAML
+suite's of the same day, which fixed its example's XML. One normative change, #263: a create in a
+container that does not exist is no longer "MUST 404 unless another status code is more
+appropriate" but the *Target Not Found* outcome, `404`. The status table gains `401`, `403` and
+`404`, each with optional RFC 9457 details. A server MAY answer `404` for `403` so as not to reveal
+that a resource exists. A create adds one resource to one existing container. #281 made the
+section references dynamic, and the section numbers did not change.
+
+**Nothing to build.** The access check judges a URI where nothing exists by the URI, as it would a
+resource there. So whoever may create there (the storage's controllers, an agent within a policy,
+or the public within one) reaches `post()`, which answers `404` for a missing container. There is no
+create-by-`PUT`, and nothing is created on the way. Whoever may not is refused as at any URI there:
+`403`, `404` with `conceal_existence` (the new MAY, which §9.5 already allowed for deletes), `401`
+with the challenge without a token. The references to that setting now cite §9.7.
+
+- **Verified:**
+  - a kernel test, `PolicyAccessTest::testCreateInMissingContainer`: the core's example, and every
+    one of those agents, with and without concealment; it passed against the code as it was;
+  - Touchstone master `14f315e` (its D-0111 baseline, these drafts: the two create-in-missing-
+    container tests retired), on the conformance host against `main` `4ee4a5c`: conformant, 208
+    passed, 0 failed, 11 inapplicable, `status-404-instead-of-403` (MAY) passed;
+  - 765 tests pass on SQLite, and the new test's file on MySQL 8.4, MariaDB 11.8 and PostgreSQL 17;
+    phpcs and phpstan (level 8) are clean on the changed files.
+
 ### Build order and milestones
 
 ```
-Step 0 ─ S1 ─ A1 ─ S2 ─ S3 ─ S4 ─ A2 ─ A3 ─ A4 ─ S5 ─ A5 ─ (S6 notify) ─ (S7 index) ─ (I1 identity) ─ (U1 agent users) ─ (S8 projection) ─ R1
+Step 0 ─ S1 ─ A1 ─ S2 ─ S3 ─ S4 ─ A2 ─ A3 ─ A4 ─ S5 ─ A5 ─ (S6 notify) ─ (S7 index) ─ (I1 identity) ─ (U1 agent users) ─ (S8 projection) ─ R1 ─ R2
             │              │         │              │
            M1             M2        M3             M4
 ```
@@ -2545,7 +2570,7 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | 12 | Credentials presented directly to the storage | Not accepted; token exchange only | The baseline mechanism. *`lws-server` accepts them by default* |
 | 13 | JSON Patch on non-JSON resources | `415` with `Accept-Patch` | §9.4 requires support "minimally"; patching non-JSON representations is ill-defined |
 | 14 | `PreferLinkRelations` syntax | `Prefer: include="rel …"` / `omit="rel …"` on linkset reads (step S4, may slip) | The core names the preference, not its syntax; the syntax matches `lws-server` |
-| 15 | Denied but existing | `403` by default; `404` when `conceal_existence` is on | §9.5 MUST `403`, MAY `404` |
+| 15 | Denied but existing | `403` by default; `404` when `conceal_existence` is on | §9.5 MUST `403`, MAY `404`; since 9 November 2026 §9.7 allows `404` for `403` for every operation |
 | 16 | Notification payload for access requests and grants | The core notification data model | §11.6 is marked "needs to align" |
 | 17 | Drupal role assignees | Extension URIs `…/lws/roles/{role}` (with `lws_agent_users`) | The access profile allows any URI as an `assignee`; role membership stays inside Drupal and is never disclosed |
 | 18 | Containers in RDF media types | Only `application/lws+json`, and the same document as `application/ld+json` (in the LWS profile when asked) and as `application/json`. `text/turtle`, `application/trig`, `application/n-triples` and `application/n-quads` → `406`, in the profile or not. JSON-LD asked for only in other profiles, JSON-LD's own forms (`…/json-ld#compacted`) among them, is not chosen | The drafts require only `lws+json` (LWS Profile, Content Negotiation), and a server must not choose an RDF media type it cannot produce the profile in. Turtle isomorphic to the `lws+json` needs a JSON-LD 1.1 processor, which this module does not have ([§1](#1-goals-and-non-goals)). *`lws-server` serves Turtle, N-Triples, RDF/XML, TriG and N-Quads in the profile, derived from the `lws+json` page* |
@@ -2637,7 +2662,7 @@ Each MUST in LWS Core (WD 2026-10-19) that falls on a server, and the step that 
 | 8.1 | `id`, `type`, `totalItems`, `items` (empty array when empty); item `id` and `type`; `format` for data resources | S3 |
 | 9 (intro) | Operations are atomic | S2 |
 | 9.1 | Linkset for every resource, `application/linkset+json`, discoverable by `rel="linkset"`; `Allow` lists `GET` and `PATCH`; `Accept-Patch: application/json-patch+json`; JSON Patch supported; `ETag` on `GET`/`HEAD`; `405` for unsupported `PUT`; linkset deleted with its resource | S4 |
-| 9.2 | `201` + `Location`; `up`, `linkset` (+ `type`) links; server metadata not overridable by client links; creating a container needs the `lws#Container` type link; missing container → `404` | S2, S4 |
+| 9.2 | `201` + `Location`; `up`, `linkset` (+ `type`) links; server metadata not overridable by client links; creating a container needs the `lws#Container` type link; missing container → *Target Not Found*, `404`, for whoever may create there (#263, R2), one container level per create | S2, S4 |
 | 9.3 | Range requests; `ETag`; `Link` for `linkset`, `up` and `type`; `HEAD` supported | S2 |
 | 9.4 | PUT/PATCH change content only, unless `Prefer: set-linkset` (then honoured or `501`/ignored); JSON Patch supported; `412` on a failed precondition | S2, S4 |
 | 9.5 | Atomic removal from the parent; non-empty container without recursion → `409`; `204`; `403` vs `401` | S2, A1 |
