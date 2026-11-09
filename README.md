@@ -1,8 +1,8 @@
 # lws-drupal
 
 Drupal 11 modules that make a Drupal site a [W3C Linked Web Storage (LWS)
-1.0](https://www.w3.org/TR/2026/WD-lws10-core-20261019/) server, following the
-core Working Draft of 19 October 2026. The design, and the plan for building it,
+1.0](https://www.w3.org/TR/2026/WD-lws10-core-20261109/) server, following the
+core Working Draft of 9 November 2026. The design, and the plan for building it,
 is in [DESIGN.md](DESIGN.md).
 
 | Module | What it does |
@@ -18,7 +18,10 @@ is in [DESIGN.md](DESIGN.md).
 
 ## Status
 
-**Step R1, the drafts of 19 October 2026** (DESIGN.md §10): the authorization
+**Step R2, the drafts of 9 November 2026** (DESIGN.md §10): checked, and nothing
+to change. Their one new rule, that a create in a container that does not exist
+is *Target Not Found* (`404`), was already what whoever may create there is
+told; a test now pins it. Before it **step R1, the drafts of 19 October 2026**: the authorization
 server found through protected resource metadata (RFC 9728), the LWS profile,
 and moving resources. After S1, storages, A1, access tokens, S2, data
 resources, S3, pagination, S4, metadata and JSON Patch, A2, the authorization
