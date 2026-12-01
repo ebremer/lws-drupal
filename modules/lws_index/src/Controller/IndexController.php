@@ -9,6 +9,7 @@ use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\lws\Access\AccessDecisionInterface;
 use Drupal\lws\Access\AgentAccessScopeInterface;
 use Drupal\lws\Agent\Authentication;
+use Drupal\lws\Http\EarlierMediaType;
 use Drupal\lws\Http\LwsHttpException;
 use Drupal\lws\Http\LwsResponse;
 use Drupal\lws\Http\MediaTypeNegotiator;
@@ -54,16 +55,15 @@ final class IndexController implements ContainerInjectionInterface {
   /**
    * The media types the answers are offered in, as container listings are.
    */
-  private const MEDIA_TYPES = [MediaType::LWS_JSON, MediaType::LD_JSON, MediaType::JSON];
+  private const MEDIA_TYPES = [MediaType::LD_JSON, EarlierMediaType::LWS_JSON, MediaType::JSON];
 
   /**
-   * The profiles the answers are produced in, by media type: none.
+   * The profiles the answers are produced in, by media type.
    *
-   * Neither the type index nor a page of search results is a container
-   * (lws10-index), so neither is in the LWS profile, which is defined for
-   * container representations (LWS Core, LWS Profile).
+   * The type index and the pages of search results are JSON-LD in the LWS
+   * profile (lws10-index).
    */
-  private const PROFILES = [MediaType::LD_JSON => []];
+  private const PROFILES = [MediaType::LD_JSON => [Vocabulary::LWS_PROFILE]];
 
   /**
    * The largest filter accepted, in bytes.

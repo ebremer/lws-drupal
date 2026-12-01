@@ -13,7 +13,7 @@ use Ebremer\Lws\Auth\AuthorizationServerMetadata;
 use Ebremer\Lws\Vocabulary;
 
 /**
- * This site's own authorization server (LWS Core §5.2.2, §5.2.3).
+ * This site's own authorization server (LWS OAuth Profile §5.2.4, §5.2.5).
  *
  * Its issuer is the LWS base URL without a trailing slash (DESIGN.md D13):
  * the origin for a site at the root of its host, whose metadata then sits
@@ -32,7 +32,7 @@ final class LocalAuthorizationServer implements AuthorizationServerInterface {
   public const ID = 'local';
 
   /**
-   * The path of its metadata (LWS Core §5.2.2).
+   * The path of its metadata (LWS OAuth Profile §5.2.4).
    */
   public const METADATA_PATH = '/.well-known/lws-configuration';
 

@@ -13,6 +13,7 @@ use Drupal\lws\Access\Action;
 use Drupal\lws\Access\ResourceContext;
 use Drupal\lws\Agent\Authentication;
 use Drupal\lws\Agent\RequestingAgent;
+use Drupal\lws\Http\EarlierMediaType;
 use Drupal\lws\Http\LwsHttpException;
 use Drupal\lws\Http\LwsResponse;
 use Drupal\lws\Http\MediaTypeNegotiator;
@@ -42,12 +43,12 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The notification service of a storage (LWS Core §10.3).
+ * The notification service of a storage (LWS Core §9.3).
  *
  * An LWS container of webhook subscriptions (lws10-notifications-webhook):
  *
  * - an authenticated agent subscribes with a POST, for itself and through
- *   its client, to resources it may read (§10.3.3);
+ *   its client, to resources it may read (§9.3.3);
  * - a listing shows the agent its live subscriptions;
  * - a subscription is shown to, and cancelled by DELETE by, its agent and
  *   the storage's controllers.
@@ -62,7 +63,7 @@ final class NotificationController implements ContainerInjectionInterface {
   /**
    * The media types documents are offered and accepted in.
    */
-  private const MEDIA_TYPES = [MediaType::LWS_JSON, MediaType::LD_JSON, MediaType::JSON];
+  private const MEDIA_TYPES = [MediaType::LD_JSON, EarlierMediaType::LWS_JSON, MediaType::JSON];
 
   /**
    * The profiles the listing is produced in, by media type.
@@ -73,9 +74,11 @@ final class NotificationController implements ContainerInjectionInterface {
   private const LISTING_PROFILES = [MediaType::LD_JSON => [Vocabulary::LWS_PROFILE]];
 
   /**
-   * The profiles a subscription is produced in: none; it is no container.
+   * The profiles a subscription is produced in: the LWS profile.
+   *
+   * LWS Core, Subscription Response.
    */
-  private const ENTRY_PROFILES = [MediaType::LD_JSON => []];
+  private const ENTRY_PROFILES = [MediaType::LD_JSON => [Vocabulary::LWS_PROFILE]];
 
   /**
    * The largest subscription request accepted, in bytes.
@@ -151,7 +154,7 @@ final class NotificationController implements ContainerInjectionInterface {
 
     $type = strtolower(trim(explode(';', (string) $request->headers->get('Content-Type'))[0]));
     if (!in_array($type, self::MEDIA_TYPES, TRUE)) {
-      throw LwsHttpException::unsupportedMediaType('Send the subscription request as application/lws+json.');
+      throw LwsHttpException::unsupportedMediaType('Send the subscription request as ' . MediaType::LWS_JSONLD . '.');
     }
     $body = RequestBody::read($request, self::MAX_BYTES);
     try {
@@ -167,7 +170,7 @@ final class NotificationController implements ContainerInjectionInterface {
       throw LwsHttpException::unprocessable($e->getMessage());
     }
     // The subscriber must be able to read everything it subscribes to
-    // (§10.3.3).
+    // (§9.3.3).
     foreach ($subscription->topics as $uri => $context) {
       if (!$this->decisions->decide($agent, Action::Read, $context)->isPermitted()) {
         throw LwsHttpException::forbidden(sprintf('The agent may not read %s, so it may not subscribe to it.', $uri));
@@ -211,7 +214,10 @@ final class NotificationController implements ContainerInjectionInterface {
       LinkHeader::format($storage->uri, LinkRelation::STORAGE),
       LinkHeader::format(ResourceType::DATA_RESOURCE, LinkRelation::TYPE),
     ];
-    $response = LwsResponse::json($document, MediaType::LWS_JSON, $links, NULL, ['Location' => $uri]);
+    // JSON-LD in the LWS profile, or application/lws+json for a client of the
+    // drafts before 23 November 2026 that prefers it.
+    $type = MediaTypeNegotiator::negotiate($request->headers->get('Accept'), self::MEDIA_TYPES, self::ENTRY_PROFILES)?->contentType() ?? MediaType::LWS_JSONLD;
+    $response = LwsResponse::json($document, $type, $links, NULL, ['Location' => $uri]);
     $response->setStatusCode(Response::HTTP_CREATED);
     return $response;
   }
@@ -281,7 +287,7 @@ final class NotificationController implements ContainerInjectionInterface {
   }
 
   /**
-   * One page of the agent's live subscriptions, as an LWS container (§8.1).
+   * One page of the agent's live subscriptions, as an LWS container (§7.1).
    */
   private function listing(StorageRef $storage, LwsTarget $target, RequestingAgent $agent, Request $request, string $contentType): Response {
     if (!$agent->isAuthenticated()) {
@@ -303,7 +309,7 @@ final class NotificationController implements ContainerInjectionInterface {
       $items[] = [
         'type' => ['DataResource', $subscription->getType()],
         'id' => $this->subscriptions->uri($storage, $subscription),
-        'format' => MediaType::LWS_JSON,
+        'representations' => [['format' => MediaType::LWS_JSONLD]],
         'modified' => gmdate('Y-m-d\TH:i:s\Z', (int) $subscription->get('created')->value),
       ];
     }
@@ -325,7 +331,7 @@ final class NotificationController implements ContainerInjectionInterface {
     $headers = [
       'Vary' => 'Accept',
       'Allow' => implode(', ', $target->allowedMethods()),
-      'Accept-Post' => MediaType::LWS_JSON,
+      'Accept-Post' => MediaType::LWS_JSONLD . ', ' . EarlierMediaType::LWS_JSON,
     ];
     return LwsResponse::json($body, $contentType, $links, NULL, $headers);
   }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\lws_storage\Linkset;
 
 /**
- * The links of a resource that its clients manage (LWS Core §9.1).
+ * The links of a resource that its clients manage (LWS Core §8.1).
  *
  * Server-managed relations (up, linkset, storage, the LWS class) are never
  * part of it: the server derives them.

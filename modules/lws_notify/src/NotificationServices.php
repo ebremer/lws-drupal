@@ -15,7 +15,7 @@ use Psr\Log\LoggerInterface;
 /**
  * Advertises a storage's notification service and its webhook keys.
  *
- * The service (LWS Core §10.1) offers WebhookSubscription. The keys that sign
+ * The service (LWS Core §9.1) offers WebhookSubscription. The keys that sign
  * deliveries are the storage's verification methods, referenced from
  * "authentication", with the ID {storage}#{kid}
  * (lws10-notifications-webhook): the site's key, in each storage's

@@ -207,7 +207,7 @@ final class MoveTest extends LwsStorageKernelTestBase {
    * Tests the MoveResource capability in every form of the description.
    */
   public function testCapability(): void {
-    foreach (['application/lws+cid', 'application/ld+json', 'application/json'] as $type) {
+    foreach (['application/cid', 'application/lws+cid', 'application/ld+json', 'application/json'] as $type) {
       $description = $this->json($this->send('GET', '/lws/alice/', ['Accept' => $type]));
       $this->assertContains([
         'type' => 'MoveResource',

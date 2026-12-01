@@ -8,7 +8,7 @@ namespace Drupal\lws\Access;
  * What a write would make of a resource, as far as the request says.
  *
  * Access policies may limit an action to resources of some formats or types
- * (LWS Core §11.3.5). A request that creates a resource, or that changes the
+ * (LWS Core §10.3.5). A request that creates a resource, or that changes the
  * format or types of one, must satisfy them for what the resource becomes,
  * which only the request tells.
  */

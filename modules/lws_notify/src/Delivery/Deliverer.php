@@ -22,7 +22,7 @@ use Psr\Log\LoggerInterface;
 /**
  * Delivers notifications to inboxes (lws10-notifications-webhook).
  *
- * Each delivery is a POST of the notification as application/lws+json,
+ * Each delivery is a POST of the notification as JSON-LD in the LWS profile,
  * signed with the site's webhook key (RFC 9421, RFC 9530) under the key ID
  * {storage}#{kid}, which the storage description publishes. The inbox URL
  * passes the outbound guard at every attempt, and redirects are not
@@ -195,11 +195,11 @@ final class Deliverer {
     try {
       $active = $this->keys->active();
       $signer = new WebhookSigner($active['key'], $delivery->storage . '#' . $active['kid'], clock: fn (): int => $this->time->getCurrentTime());
-      return $signer->sign($delivery->inbox, $body, MediaType::LWS_JSON);
+      return $signer->sign($delivery->inbox, $body, MediaType::LWS_JSONLD);
     }
     catch (KeysUnavailableException | \InvalidArgumentException $e) {
       $this->logger->error('Sending a notification unsigned: @message', ['@message' => $e->getMessage()]);
-      return ['content-type' => MediaType::LWS_JSON];
+      return ['content-type' => MediaType::LWS_JSONLD];
     }
   }
 

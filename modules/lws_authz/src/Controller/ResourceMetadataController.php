@@ -21,7 +21,8 @@ use Symfony\Component\HttpFoundation\Response;
  * The protected resource metadata of resources in the LWS URL space.
  *
  * Every 401 names, as its challenge's "resource_metadata", the metadata of
- * the URL the client requested (LWS Core, Authorization Server Discovery):
+ * the URL the client requested (LWS OAuth Profile, Authorization Server
+ * Discovery):
  * the well-known segment inserted between the host and the path (RFC 9728
  * §3.1). For a site below the root of its host that URL is outside the site,
  * and the web server or a proxy sends it to Drupal's own
@@ -30,7 +31,8 @@ use Symfony\Component\HttpFoundation\Response;
  * the well-known segment is then the path Drupal receives for the resource
  * itself.
  *
- * The document (RFC 9728 §2, LWS Core "Protected Resource Metadata") names:
+ * The document (RFC 9728 §2, LWS OAuth Profile "Protected Resource Metadata")
+ * names:
  *
  * - "resource": the URL requested, character for character: the base URL,
  *   the path still percent-encoded, and the query as sent. A client discards

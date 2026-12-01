@@ -19,9 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Tests the protected resource metadata of resources (RFC 9728).
  *
- * LWS Core, Protected Resource Metadata: every 401 names the metadata of the
- * URL requested, which names that URL as its resource and the storage's
- * authorization server, the same for every URL of a storage.
+ * LWS OAuth Profile, Protected Resource Metadata: every 401 names the
+ * metadata of the URL requested, which names that URL as its resource and
+ * the storage's authorization server, the same for every URL of a storage.
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]
@@ -233,9 +233,9 @@ final class ResourceMetadataTest extends LwsStorageKernelTestBase {
   /**
    * Tests discovery as a client performs it, from a real 401.
    *
-   * LWS Core, Discovery Validation by a Client: the metadata is on the
-   * request's origin, its resource is identical to the URL requested, and the
-   * storage the 401 links to has its root on that origin. The first
+   * LWS OAuth Profile, Discovery Validation by a Client: the metadata is on
+   * the request's origin, its resource is identical to the URL requested, and
+   * the storage the 401 links to has its root on that origin. The first
    * authorization server it names is the one the storage trusts.
    */
   public function testClientDiscovery(): void {

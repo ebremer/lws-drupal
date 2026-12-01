@@ -7,7 +7,7 @@ namespace Drupal\lws_notify\Entity;
 use Drupal\Core\Entity\ContentEntityInterface;
 
 /**
- * A subscription to changes in a storage (LWS Core §10.3).
+ * A subscription to changes in a storage (LWS Core §9.3).
  */
 interface LwsSubscriptionInterface extends ContentEntityInterface {
 

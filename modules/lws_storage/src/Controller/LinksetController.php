@@ -34,7 +34,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Serves the linksets of resources (LWS Core §9.1, RFC 9264).
+ * Serves the linksets of resources (LWS Core §8.1, RFC 9264).
  *
  * A linkset holds the server-managed relations of its resource (up, and the
  * LWS class among the types) and the relations clients manage. PUT replaces
@@ -116,7 +116,7 @@ final class LinksetController implements ContainerInjectionInterface {
   }
 
   /**
-   * Applies a JSON Patch to the document a GET returns (§9.1).
+   * Applies a JSON Patch to the document a GET returns (§8.1).
    *
    * The result must still be a linkset of the resource (422), with its
    * server-managed relations as they are (409), but for "up", which may
@@ -200,7 +200,7 @@ final class LinksetController implements ContainerInjectionInterface {
   }
 
   /**
-   * The headers saying how a linkset may be changed (§9.1).
+   * The headers saying how a linkset may be changed (§8.1).
    *
    * @return array<string, string>
    *   Allow and Accept-Patch.

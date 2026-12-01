@@ -35,7 +35,7 @@ use Symfony\Component\Routing\Route;
  *   the target container. A linkset is checked as its resource.
  *
  * Either way a request whose token was rejected is refused, even where no
- * token is needed (LWS Core §5.2.4.2). Refusals become 401 or 403 in
+ * token is needed (LWS OAuth Profile §5.2.6.2). Refusals become 401 or 403 in
  * LwsExceptionSubscriber, depending on whether the agent was authenticated.
  *
  * The decision depends on the URL, and on the format and types of the

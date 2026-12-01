@@ -24,8 +24,11 @@ final class MediaTypeNegotiator {
    * profiles the server produces the type in, and the chosen type then
    * carries that profile; a range naming none of them does not match the
    * type at all, so the other ranges decide. A server must not select a type
-   * in a profile it cannot produce (LWS Core, Content Negotiation). For other
-   * types, the parameter plays no part.
+   * in a profile it cannot produce (LWS Core, Content Negotiation). A type
+   * chosen without a profile named carries the server's first profile for it,
+   * if it has one: JSON-LD in the LWS profile names the profile in its
+   * Content-Type whether or not the client asked for it (LWS Core, LWS
+   * Profile). For other types, the parameter plays no part.
    *
    * @param string|null $accept
    *   The Accept header value.
@@ -74,7 +77,7 @@ final class MediaTypeNegotiator {
         }
       }
       if ($quality > $bestQuality) {
-        $best = new NegotiatedType($type, $profile);
+        $best = new NegotiatedType($type, $profile ?? ($profiles[$type][0] ?? NULL));
         $bestQuality = $quality;
       }
     }

@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests paginated container listings (LWS Core §12.1.2).
+ * Tests paginated container listings (LWS Core §11.1.3).
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]

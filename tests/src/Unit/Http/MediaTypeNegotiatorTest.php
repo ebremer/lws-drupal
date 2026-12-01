@@ -17,7 +17,10 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('lws')]
 final class MediaTypeNegotiatorTest extends UnitTestCase {
 
-  private const OFFERED = ['application/lws+json', 'application/ld+json', 'application/json'];
+  /**
+   * The JSON family, in a container's order of preference.
+   */
+  private const OFFERED = ['application/ld+json', 'application/lws+json', 'application/json'];
 
   /**
    * The LWS profile.
@@ -32,16 +35,17 @@ final class MediaTypeNegotiatorTest extends UnitTestCase {
    */
   public static function cases(): array {
     return [
-      'no Accept header' => [NULL, 'application/lws+json'],
-      'empty Accept header' => ['', 'application/lws+json'],
-      'anything' => ['*/*', 'application/lws+json'],
+      'no Accept header' => [NULL, 'application/ld+json'],
+      'empty Accept header' => ['', 'application/ld+json'],
+      'anything' => ['*/*', 'application/ld+json'],
       'exact' => ['application/json', 'application/json'],
       'case-insensitive' => ['Application/LD+JSON', 'application/ld+json'],
       'quality decides' => ['application/lws+json;q=0.5, application/json', 'application/json'],
       'ties go to the server' => ['application/json, application/ld+json', 'application/ld+json'],
-      'subtype wildcard' => ['application/*', 'application/lws+json'],
-      'specific range overrides wildcard' => ['application/*, application/lws+json;q=0', 'application/ld+json'],
-      'browser default' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'application/lws+json'],
+      'subtype wildcard' => ['application/*', 'application/ld+json'],
+      'specific range overrides wildcard' => ['application/*, application/ld+json;q=0', 'application/lws+json'],
+      'browser default' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'application/ld+json'],
+      'the earlier drafts\' type, asked for' => ['application/lws+json', 'application/lws+json'],
       'nothing acceptable' => ['text/turtle', NULL],
       'all excluded' => ['*/*;q=0', NULL],
     ];
@@ -59,7 +63,8 @@ final class MediaTypeNegotiatorTest extends UnitTestCase {
    * Accept headers asking for profiles, and the Content-Type chosen.
    *
    * Negotiated over OFFERED, with application/ld+json produced in the LWS
-   * profile only, as a container's is.
+   * profile only, as a container's is: it names the profile whether or not
+   * the client did.
    *
    * @return array<string, array{string, string|null}>
    *   Accept header and Content-Type, or NULL for none.
@@ -77,12 +82,15 @@ final class MediaTypeNegotiatorTest extends UnitTestCase {
       'a list without it' => ['application/ld+json; profile="https://example.org/a https://example.org/b"', NULL],
       'a profile without a value' => ['application/ld+json; profile', NULL],
       'another profile, then plain JSON' => [$other . ', application/json;q=0.5', 'application/json'],
-      'another profile, then any JSON-LD' => [$other . ', application/ld+json;q=0.5', 'application/ld+json'],
-      'another profile, then anything' => [$other . ', */*;q=0.1', 'application/lws+json'],
+      'another profile, then any JSON-LD' => [$other . ', application/ld+json;q=0.5', $in],
+      'another profile, then anything' => [$other . ', */*;q=0.1', $in],
       'quality prefers lws+json' => [$in . '; q=0.4, application/lws+json; q=0.5', 'application/lws+json'],
       'quality prefers the profile' => ['application/lws+json; q=0.5, ' . $in, $in],
+      'a client of the current drafts' => [$in . ', application/lws+json;q=0.9', $in],
+      'a client of the earlier drafts' => ['application/lws+json, application/ld+json;q=0.9', 'application/lws+json'],
       'excluded in the profile' => [$in . '; q=0', NULL],
-      'without a profile' => ['application/ld+json', 'application/ld+json'],
+      'without a profile: named all the same' => ['application/ld+json', $in],
+      'anything: the profile' => ['*/*', $in],
     ];
   }
 

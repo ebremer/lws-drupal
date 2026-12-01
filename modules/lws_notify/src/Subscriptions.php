@@ -18,10 +18,10 @@ use Drupal\lws_notify\Entity\LwsSubscriptionInterface;
 use Ebremer\Lws\Vocabulary;
 
 /**
- * Subscriptions to changes in storages (LWS Core §10.3).
+ * Subscriptions to changes in storages (LWS Core §9.3).
  *
  * A subscription to a container covers it and everything in it, at any
- * depth; one to a data resource covers that resource only (§10.3.2). One
+ * depth; one to a data resource covers that resource only (§9.3.2). One
  * that has expired, or that a failing inbox deactivated, is no longer
  * delivered to, and is deleted a week later.
  */
@@ -163,7 +163,7 @@ final class Subscriptions {
   }
 
   /**
-   * Whether a subscription's topics cover a resource (§10.3.2).
+   * Whether a subscription's topics cover a resource (§9.3.2).
    */
   public static function covers(LwsSubscriptionInterface $subscription, ResourceContext $resource): bool {
     foreach ($subscription->getTopics() as $topic) {

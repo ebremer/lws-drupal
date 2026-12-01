@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\lws_authz\AccessService;
 
 /**
- * A valid access request or access grant document (LWS Core §11.2).
+ * A valid access request or access grant document (LWS Core §10.2).
  */
 final class AccessDocument {
 

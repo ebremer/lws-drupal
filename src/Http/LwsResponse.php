@@ -16,7 +16,7 @@ final class LwsResponse {
    *
    * It must not be Symfony's default ("no-cache, private"): for a response
    * with that value, core's FinishResponseSubscriber removes ETag,
-   * Last-Modified and Vary, and LWS requires ETags (LWS Core §9.1, §9.3).
+   * Last-Modified and Vary, and LWS requires ETags (LWS Core §8.1, §8.3).
    * Symfony sorts the directives, so "private, no-cache" would also become
    * the default.
    */

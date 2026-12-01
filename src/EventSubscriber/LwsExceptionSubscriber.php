@@ -29,9 +29,10 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * A refusal of a request without a valid token becomes a 401 with a Bearer
  * challenge whose "resource_metadata" is the URL of the protected resource
  * metadata of the URL requested (RFC 9728), and a Link to the storage, whose
- * URI a client asks a token for (LWS Core, Authorization Server Discovery).
+ * URI a client asks a token for (LWS OAuth Profile, Authorization Server
+ * Discovery).
  * A refusal of a valid token stays a 403, or becomes a 404 when
- * lws.settings:conceal_existence is set (§9.7). A change the database gave up
+ * lws.settings:conceal_existence is set (§8.7). A change the database gave up
  * on because of concurrent ones, a deadlock for example, is a 503 with
  * Retry-After rather than a 500.
  */

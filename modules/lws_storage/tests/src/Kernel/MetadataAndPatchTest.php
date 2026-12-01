@@ -14,7 +14,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests linksets, user metadata and JSON Patch (LWS Core §9.1, §9.2, §9.4).
+ * Tests linksets, user metadata and JSON Patch (LWS Core §8.1, §8.2, §8.4).
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]
@@ -113,7 +113,7 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests the metadata a create sets with Link headers (§9.2).
+   * Tests the metadata a create sets with Link headers (§8.2).
    */
   public function testInitialMetadata(): void {
     $uri = $this->create('note.txt', 'x', 'text/plain', [
@@ -143,7 +143,7 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests patching a linkset (§9.1).
+   * Tests patching a linkset (§8.1).
    */
   public function testPatchLinkset(): void {
     $uri = $this->create('l.txt', 'x');
@@ -274,7 +274,7 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests updating content and links together (§9.4, Prefer: set-linkset).
+   * Tests updating content and links together (§8.4, Prefer: set-linkset).
    */
   public function testSetLinkset(): void {
     $uri = $this->create('s.json', '{"a":1}', 'application/json', ['<' . self::LICENSE . '>; rel="license"']);

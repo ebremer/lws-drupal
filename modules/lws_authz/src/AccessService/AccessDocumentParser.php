@@ -13,7 +13,7 @@ use Ebremer\Lws\ResourceType;
 use Ebremer\Lws\Vocabulary;
 
 /**
- * Reads access request and access grant documents (LWS Core §11.2, §11.4).
+ * Reads access request and access grant documents (LWS Core §10.2, §10.4).
  *
  * A document must be a JSON object with:
  *
@@ -24,7 +24,7 @@ use Ebremer\Lws\Vocabulary;
  * - if it has an "@context", one that includes the LWS context, which is
  *   added when there is none.
  *
- * Other members are kept as they are (§11.2: "Other properties MAY be
+ * Other members are kept as they are (§10.2: "Other properties MAY be
  * present").
  */
 final class AccessDocumentParser {

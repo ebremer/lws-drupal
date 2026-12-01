@@ -10,9 +10,10 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 /**
  * Tests containers asked for in the LWS profile (LWS Core, LWS Profile).
  *
- * A client names the profile in the profile parameter of an RDF media type.
- * A container's JSON-LD is its lws+json document, so it is in the profile;
- * no other profile, and no other RDF media type, is offered.
+ * A container's JSON-LD is in the profile, which its Content-Type always
+ * names; no other profile, and no other RDF media type, is offered. A client
+ * of the drafts before 23 November 2026 gets the same document as
+ * application/lws+json.
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]
@@ -54,14 +55,16 @@ final class ContainerProfileTest extends LwsStorageKernelTestBase {
     $this->assertSame(self::IN_PROFILE, $this->contentType('application/ld+json; profile="http://www.w3.org/ns/json-ld#compacted ' . self::LWS . '"'));
     $this->assertSame(self::IN_PROFILE, $this->contentType('application/ld+json;profile=' . self::LWS));
     $this->assertSame(self::IN_PROFILE, $this->contentType('application/ld+json; Profile="' . self::LWS . '"'));
-    // The document is the lws+json one.
+    // The document is the same under the earlier drafts' name.
     $lws = $this->send('GET', '/lws/alice/root/', ['Accept' => 'application/lws+json']);
     $this->assertSame($lws->getContent(), $this->send('GET', '/lws/alice/root/', ['Accept' => self::IN_PROFILE])->getContent());
     // By quality.
     $this->assertSame('application/lws+json', $this->contentType(self::IN_PROFILE . ';q=0.5, application/lws+json'));
     $this->assertSame(self::IN_PROFILE, $this->contentType('application/lws+json;q=0.5, ' . self::IN_PROFILE));
-    // JSON-LD without a profile names none.
-    $this->assertSame('application/ld+json', $this->contentType('application/ld+json'));
+    // JSON-LD without a profile, or anything, names it all the same.
+    $this->assertSame(self::IN_PROFILE, $this->contentType('application/ld+json'));
+    $this->assertSame(self::IN_PROFILE, $this->contentType('*/*'));
+    $this->assertSame(self::IN_PROFILE, $this->contentType(self::IN_PROFILE . ', application/lws+json;q=0.9'));
   }
 
   /**
@@ -73,8 +76,8 @@ final class ContainerProfileTest extends LwsStorageKernelTestBase {
     $this->assertProblem($this->send('GET', '/lws/alice/root/', ['Accept' => 'application/ld+json; profile="https://example.org/a https://example.org/b"']), 406, self::STORAGE . 'root/');
     // Negotiation goes on with the other ranges.
     $this->assertSame('application/lws+json', $this->contentType($other . ', application/lws+json;q=0.1'));
-    $this->assertSame('application/ld+json', $this->contentType($other . ', application/ld+json;q=0.1'));
-    $this->assertSame('application/lws+json', $this->contentType($other . ', */*;q=0.1'));
+    $this->assertSame(self::IN_PROFILE, $this->contentType($other . ', application/ld+json;q=0.1'));
+    $this->assertSame(self::IN_PROFILE, $this->contentType($other . ', */*;q=0.1'));
   }
 
   /**

@@ -8,7 +8,7 @@ use Drupal\lws\Storage\StorageServiceInterface;
 use Ebremer\Lws\ServiceType;
 
 /**
- * The StorageRoot service every storage description must contain (§6.1.4).
+ * The StorageRoot service every storage description must contain (§5.1.4).
  */
 final class StorageRootService implements StorageServiceInterface {
 

@@ -19,7 +19,7 @@ use Ebremer\Lws\ResourceType;
 use Ebremer\Lws\Vocabulary;
 
 /**
- * Builds storage descriptions (LWS Core §6.1).
+ * Builds storage descriptions (LWS Core §5.1).
  *
  * The service set comes from services tagged "lws.storage_service", in order
  * of priority, and so do the keys of those that publish keys. The

@@ -13,7 +13,7 @@ use Ebremer\Lws\Vocabulary;
  *
  * A delivery for a subscription keeps the access context of each activity's
  * resource, so that a retry can check again that the subscriber may still
- * read it (LWS Core §10.3.3). A delivery to the inbox of an access request
+ * read it (LWS Core §9.3.3). A delivery to the inbox of an access request
  * or grant belongs to no subscription.
  */
 final class Delivery {
@@ -103,9 +103,9 @@ final class Delivery {
   }
 
   /**
-   * The notification (LWS Core §10.2), as JSON.
+   * The notification (LWS Core §9.2), as JSON.
    *
-   * One activity is sent as an object; several, as an array (§10.2.4).
+   * One activity is sent as an object; several, as an array (§9.2.4).
    */
   public function body(): string {
     $notification = [

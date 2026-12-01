@@ -41,7 +41,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * Creates, replaces and deletes storages and resources.
  *
- * Each operation is one database transaction (LWS Core §7.3). Content is
+ * Each operation is one database transaction (LWS Core §6.3). Content is
  * written to a new file before the transaction, and the transaction only
  * moves the resource's reference to it (DESIGN.md §5.3): readers never see a
  * half-written resource, and a failed transaction leaves the old content in

@@ -12,7 +12,7 @@ use Ebremer\Lws\MediaType;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * JSON Patch requests (RFC 6902), the LWS baseline patch format (§9.4).
+ * JSON Patch requests (RFC 6902), the LWS baseline patch format (§8.4).
  */
 final class JsonPatches {
 

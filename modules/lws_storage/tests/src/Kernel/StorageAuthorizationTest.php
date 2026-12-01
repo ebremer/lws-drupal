@@ -14,13 +14,13 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests token validation and access at the storage (LWS Core §5.2.1, §5.2.4).
+ * Tests token validation and access at the storage.
  *
- * Every 401 must carry a Bearer challenge whose "resource_metadata" is the
- * URL of the protected resource metadata of the URL requested (RFC 9728), and
- * a Link to the storage; a rejected token also an "error". By default the
- * challenge also keeps "as_uri" and "realm", for clients of earlier drafts. A
- * valid token without permission gets 403.
+ * LWS OAuth Profile §5.2.1, §5.2.6. Every 401 must carry a Bearer challenge
+ * whose "resource_metadata" is the URL of the protected resource metadata of
+ * the URL requested (RFC 9728), and a Link to the storage; a rejected token
+ * also an "error". By default the challenge also keeps "as_uri" and "realm",
+ * for clients of earlier drafts. A valid token without permission gets 403.
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]

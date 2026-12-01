@@ -115,7 +115,7 @@ abstract class ProjectionKernelTestBase extends LwsStorageKernelTestBase {
    *   The member URIs, without the storage URI.
    */
   protected function members(string $container): array {
-    $response = $this->send('GET', self::STORAGE . $container, ['Accept' => 'application/lws+json']);
+    $response = $this->send('GET', self::STORAGE . $container, ['Accept' => 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"']);
     $this->assertSame(200, $response->getStatusCode(), $container);
     $items = $this->json($response)['items'] ?? [];
     $this->assertIsArray($items);

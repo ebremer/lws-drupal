@@ -13,11 +13,12 @@ use Drupal\lws\Access\Action;
 use Drupal\lws\Access\ResourceContext;
 use Drupal\lws\Agent\Authentication;
 use Drupal\lws\Agent\RequestingAgent;
+use Drupal\lws\Http\EarlierMediaType;
 use Drupal\lws\Http\LwsHttpException;
 use Drupal\lws\Http\LwsResponse;
-use Drupal\lws\Http\RequestBody;
 use Drupal\lws\Http\MediaTypeNegotiator;
 use Drupal\lws\Http\PaginationCursor;
+use Drupal\lws\Http\RequestBody;
 use Drupal\lws\Routing\LwsTarget;
 use Drupal\lws\Routing\LwsUrlGenerator;
 use Drupal\lws\Storage\StorageRef;
@@ -39,16 +40,16 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The access request and access grant services of a storage (LWS Core §11).
+ * The access request and access grant services of a storage (LWS Core §10).
  *
- * Both are LWS containers whose entries are application/lws+json documents
- * (§11.5):
+ * Both are LWS containers whose entries are JSON-LD documents in the LWS
+ * profile (§10.5):
  *
  * - any authenticated agent may POST a request for itself; only the
  *   storage's controllers may POST a grant, which takes effect at once;
  * - a listing or an entry shows only what the agent may see: everything for
  *   a controller, otherwise the entries it submitted and the grants that name
- *   it (§17.1);
+ *   it (§16.1);
  * - DELETE cancels a request, by its submitter or a controller, or revokes a
  *   grant, by a controller, with immediate effect.
  *
@@ -62,7 +63,7 @@ final class AccessServiceController implements ContainerInjectionInterface {
   /**
    * The media types documents are offered and accepted in.
    */
-  private const MEDIA_TYPES = [MediaType::LWS_JSON, MediaType::LD_JSON, MediaType::JSON];
+  private const MEDIA_TYPES = [MediaType::LD_JSON, EarlierMediaType::LWS_JSON, MediaType::JSON];
 
   /**
    * The profiles a listing is produced in, by media type.
@@ -73,9 +74,11 @@ final class AccessServiceController implements ContainerInjectionInterface {
   private const LISTING_PROFILES = [MediaType::LD_JSON => [Vocabulary::LWS_PROFILE]];
 
   /**
-   * The profiles an entry is produced in: none; it is no container.
+   * The profiles an entry is produced in: the LWS profile.
+   *
+   * LWS Core, JSON-LD Serialization.
    */
-  private const ENTRY_PROFILES = [MediaType::LD_JSON => []];
+  private const ENTRY_PROFILES = [MediaType::LD_JSON => [Vocabulary::LWS_PROFILE]];
 
   /**
    * The largest document accepted, in bytes.
@@ -152,7 +155,7 @@ final class AccessServiceController implements ContainerInjectionInterface {
 
     $type = strtolower(trim(explode(';', (string) $request->headers->get('Content-Type'))[0]));
     if (!in_array($type, self::MEDIA_TYPES, TRUE)) {
-      throw LwsHttpException::unsupportedMediaType('Send the document as application/lws+json.');
+      throw LwsHttpException::unsupportedMediaType('Send the document as ' . MediaType::LWS_JSONLD . '.');
     }
     $body = RequestBody::read($request, self::MAX_BYTES);
     try {
@@ -251,7 +254,7 @@ final class AccessServiceController implements ContainerInjectionInterface {
   }
 
   /**
-   * One page of a service's listing (§8.1), as for any container.
+   * One page of a service's listing (§7.1), as for any container.
    */
   private function listing(StorageRef $storage, LwsTarget $target, RequestingAgent $agent, bool $controls, Request $request, string $contentType): Response {
     if (!$agent->isAuthenticated()) {
@@ -274,7 +277,7 @@ final class AccessServiceController implements ContainerInjectionInterface {
       $items[] = [
         'type' => ['DataResource', $term],
         'id' => $this->records->uri($storage, $record),
-        'format' => MediaType::LWS_JSON,
+        'representations' => [['format' => MediaType::LWS_JSONLD]],
         'modified' => gmdate('Y-m-d\TH:i:s\Z', (int) $record->get('created')->value),
       ];
     }
@@ -296,7 +299,7 @@ final class AccessServiceController implements ContainerInjectionInterface {
     $headers = [
       'Vary' => 'Accept',
       'Allow' => implode(', ', $target->allowedMethods()),
-      'Accept-Post' => MediaType::LWS_JSON,
+      'Accept-Post' => MediaType::LWS_JSONLD . ', ' . EarlierMediaType::LWS_JSON,
     ];
     return LwsResponse::json($body, $contentType, $links, NULL, $headers);
   }

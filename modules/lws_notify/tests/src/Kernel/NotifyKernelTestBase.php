@@ -224,7 +224,7 @@ abstract class NotifyKernelTestBase extends LwsStorageKernelTestBase {
       'topic' => array_map(static fn (string $path): string => self::STORAGE . $path, $topics),
       'inbox' => self::INBOX,
     ];
-    return $this->as($agent, 'POST', '/lws/alice/notifications/', ['Content-Type' => 'application/lws+json'], json_encode($request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    return $this->as($agent, 'POST', '/lws/alice/notifications/', ['Content-Type' => 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"'], json_encode($request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
   }
 
   /**
@@ -329,7 +329,7 @@ abstract class NotifyKernelTestBase extends LwsStorageKernelTestBase {
     $verifier = new WebhookVerifier(
       storageDescriptionResolver: function (string $url): StorageDescription {
         $this->assertSame(self::STORAGE, $url);
-        $response = $this->send('GET', '/lws/alice/', ['Accept' => 'application/lws+cid']);
+        $response = $this->send('GET', '/lws/alice/', ['Accept' => 'application/cid']);
         return StorageDescription::parse(json_decode((string) $response->getContent(), TRUE, 512, JSON_THROW_ON_ERROR), $url);
       },
       trustedStorages: [self::STORAGE],

@@ -19,7 +19,7 @@ use Psr\Log\LoggerInterface;
  *
  * Pinned keys come from the server's configuration, and this site's own
  * server gives its keys the same way. Otherwise the keys are
- * discovered as LWS Core §5.2.4.2 requires: the server's metadata at
+ * discovered as LWS OAuth Profile §5.2.6.2 requires: the server's metadata at
  * /.well-known/lws-configuration (RFC 8414 §3.1, which puts the well-known
  * segment before any path of the issuer) must name the issuer itself, and its
  * "jwks_uri" gives the keys. An OpenID Provider's come from its OpenID
