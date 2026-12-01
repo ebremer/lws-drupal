@@ -99,7 +99,7 @@ final class TypeIndexTest extends IndexKernelTestBase {
   public function testProfile(): void {
     $this->create('root/', 'one', ['Person']);
     $profile = 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"';
-    foreach ([$profile, 'application/ld+json', '*/*', $profile . ', application/lws+json;q=0.9'] as $accept) {
+    foreach ([$profile, 'application/ld+json', '*/*', '', $profile . ', application/lws+json;q=0.9'] as $accept) {
       $this->assertSame($profile, $this->as(self::ALICE, 'GET', self::INDEX, ['Accept' => $accept])->headers->get('Content-Type'), $accept);
       $this->assertSame($profile, $this->search(self::ALICE, ['type' => [self::T . 'Person']], ['Accept' => $accept])->headers->get('Content-Type'), $accept);
     }

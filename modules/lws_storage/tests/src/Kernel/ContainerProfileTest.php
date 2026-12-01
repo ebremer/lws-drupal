@@ -64,6 +64,8 @@ final class ContainerProfileTest extends LwsStorageKernelTestBase {
     // JSON-LD without a profile, or anything, names it all the same.
     $this->assertSame(self::IN_PROFILE, $this->contentType('application/ld+json'));
     $this->assertSame(self::IN_PROFILE, $this->contentType('*/*'));
+    // An empty Accept header, as for no Accept header at all.
+    $this->assertSame(self::IN_PROFILE, $this->contentType(''));
     $this->assertSame(self::IN_PROFILE, $this->contentType(self::IN_PROFILE . ', application/lws+json;q=0.9'));
   }
 

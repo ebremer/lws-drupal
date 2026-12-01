@@ -91,6 +91,7 @@ final class MediaTypeNegotiatorTest extends UnitTestCase {
       'excluded in the profile' => [$in . '; q=0', NULL],
       'without a profile: named all the same' => ['application/ld+json', $in],
       'anything: the profile' => ['*/*', $in],
+      'an empty Accept header: the profile' => ['', $in],
     ];
   }
 
@@ -100,6 +101,15 @@ final class MediaTypeNegotiatorTest extends UnitTestCase {
   #[DataProvider('profileCases')]
   public function testProfile(string $accept, ?string $expected): void {
     $this->assertSame($expected, MediaTypeNegotiator::negotiate($accept, self::OFFERED, ['application/ld+json' => [self::LWS]])?->contentType());
+  }
+
+  /**
+   * Tests that a request without an Accept header gets the type in the profile.
+   */
+  public function testNoAcceptHeader(): void {
+    $in = 'application/ld+json; profile="' . self::LWS . '"';
+    $this->assertSame($in, MediaTypeNegotiator::negotiate(NULL, self::OFFERED, ['application/ld+json' => [self::LWS]])?->contentType());
+    $this->assertSame('application/ld+json', MediaTypeNegotiator::negotiate(NULL, self::OFFERED)?->contentType());
   }
 
   /**

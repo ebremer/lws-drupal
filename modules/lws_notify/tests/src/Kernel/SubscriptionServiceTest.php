@@ -301,6 +301,17 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
 
     $uri = (string) $this->subscribe(self::ALICE, ['root/'])->headers->get('Location');
     $path = (string) parse_url($uri, PHP_URL_PATH);
+    // A subscription request without an Accept header is answered in the
+    // profile too (an empty header, as Request::create() always sets one).
+    $request = [
+      '@context' => ['https://www.w3.org/ns/lws/v1'],
+      'type' => 'WebhookSubscription',
+      'topic' => [self::STORAGE . 'root/'],
+      'inbox' => self::INBOX,
+    ];
+    $created = $this->as(self::ALICE, 'POST', '/lws/alice/notifications/', ['Content-Type' => $profile, 'Accept' => ''], json_encode($request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    $this->assertSame(201, $created->getStatusCode());
+    $this->assertSame($profile, $created->headers->get('Content-Type'));
     foreach ([$profile, 'application/ld+json', '*/*'] as $accept) {
       $read = $this->as(self::ALICE, 'GET', $path, ['Accept' => $accept]);
       $this->assertSame(200, $read->getStatusCode(), $accept);

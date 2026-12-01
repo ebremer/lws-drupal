@@ -45,7 +45,7 @@ final class MediaTypeNegotiator {
   public static function negotiate(?string $accept, array $offered, array $profiles = []): ?NegotiatedType {
     $ranges = AcceptHeader::fromString($accept ?? '')->all();
     if ($ranges === []) {
-      return new NegotiatedType($offered[0]);
+      return new NegotiatedType($offered[0], $profiles[$offered[0]][0] ?? NULL);
     }
     $best = NULL;
     $bestQuality = 0.0;
