@@ -1,8 +1,9 @@
 # lws-drupal
 
 Drupal 11 modules that make a Drupal site a [W3C Linked Web Storage (LWS)
-1.0](https://www.w3.org/TR/2026/WD-lws10-core-20261109/) server, following the
-core Working Draft of 9 November 2026. The design, and the plan for building it,
+1.0](https://www.w3.org/TR/2026/WD-lws10-core-20261123/) server, following the
+specifications as they stood on 30 November 2026: the core Working Draft of
+23 November 2026 and the LWS OAuth Profile. The design, and the plan for building it,
 is in [DESIGN.md](DESIGN.md).
 
 | Module | What it does |
@@ -18,10 +19,15 @@ is in [DESIGN.md](DESIGN.md).
 
 ## Status
 
-**Step R2, the drafts of 9 November 2026** (DESIGN.md §10): checked, and nothing
-to change. Their one new rule, that a create in a container that does not exist
-is *Target Not Found* (`404`), was already what whoever may create there is
-told; a test now pins it. Before it **step R1, the drafts of 19 October 2026**: the authorization
+**Step R3, the drafts of 30 November 2026** (DESIGN.md §10): JSON-LD in the LWS
+profile (`application/ld+json; profile="https://www.w3.org/ns/lws/v1"`) in place
+of `application/lws+json`, the storage description as `application/cid`, and each
+listed data resource's `representations`; clients of the earlier drafts that ask
+for the old media types still get them. Authentication and authorization are now
+the LWS OAuth Profile's, unchanged. It needs `ebremer/lws-client` `d3202ec`.
+Before it **step R2, the drafts of 9 November 2026**: a create in a container
+that does not exist is *Target Not Found* (`404`), which it already was. Before
+that **step R1, the drafts of 19 October 2026**: the authorization
 server found through protected resource metadata (RFC 9728), the LWS profile,
 and moving resources. After S1, storages, A1, access tokens, S2, data
 resources, S3, pagination, S4, metadata and JSON Patch, A2, the authorization
@@ -35,8 +41,8 @@ allow:
 
 | Request | Response |
 |---|---|
-| `GET /lws/{storage}/` | The storage description (`application/lws+cid`, or `ld+json`/`json` by `Accept`), to anyone |
-| `GET`/`HEAD` a container | A listing (`application/lws+json`, or `ld+json`/`json`) with each member's type, media type, size and modification time, in pages (100 members by default) linked with `first`, `next`, `prev` and `last`. `ld+json` asked for in the LWS profile (`profile="https://www.w3.org/ns/lws/v1"`) names it in `Content-Type`; there is no Turtle or other RDF (`406`), in the profile or not |
+| `GET /lws/{storage}/` | The storage description (`application/cid`, or `application/lws+cid`/`ld+json`/`json` by `Accept`), to anyone |
+| `GET`/`HEAD` a container | A listing in JSON-LD in the LWS profile (`application/ld+json; profile="https://www.w3.org/ns/lws/v1"`, or `application/lws+json`/`json` when asked for) with each member's type, representations (media type and size) and modification time, in pages (100 members by default) linked with `first`, `next`, `prev` and `last`. `Content-Type` always names the profile for JSON-LD; there is no Turtle or other RDF (`406`), in the profile or not |
 | `GET`/`HEAD` a data resource | Its bytes, with byte ranges (`206`, `416`) |
 | `POST` to a container | `201` and `Location`: a data resource from the body, or a container with `Link: <https://www.w3.org/ns/lws#Container>; rel="type"`. The `Slug` header suggests the name |
 | `PUT` a data resource | `204`: its content replaced. There is no create-by-`PUT` |
@@ -46,11 +52,11 @@ allow:
 | `GET`/`HEAD` a former URI of a moved resource | `301` with `Location`, to an agent who may read the resource where it is now; anyone else gets what they would if nothing had moved |
 | `Link` headers on `POST`; with `Prefer: set-linkset`, on `PUT` and `PATCH` | Set the links clients manage, such as types (`rel="type"`) and licenses |
 | `If-Match`, `If-None-Match`, `If-(Un)Modified-Since` | `304` or `412` as RFC 9110 says |
-| `POST /lws/{storage}/access/requests/` | An access request (`AccessRequest`, `application/lws+json`) for the agent itself |
+| `POST /lws/{storage}/access/requests/` | An access request (`AccessRequest`, JSON-LD in the LWS profile) for the agent itself |
 | `POST /lws/{storage}/access/grants/` | An access grant, by a controller: its policies take effect at once |
 | `GET` either service, or an entry | The requests and grants the agent may see: all of them for a controller, else its own and the grants that name it |
 | `DELETE` an entry | Cancels a request (its agent or a controller), or revokes a grant (a controller), at once |
-| `POST /lws/{storage}/notifications/` | With `lws_notify`: a `WebhookSubscription` (`application/lws+json`) to resources the agent may read, delivered to its `inbox` ([Notifications](#notifications)) |
+| `POST /lws/{storage}/notifications/` | With `lws_notify`: a `WebhookSubscription` (JSON-LD in the LWS profile) to resources the agent may read, delivered to its `inbox` ([Notifications](#notifications)) |
 | `GET` the service, or a subscription | The agent's live subscriptions, as an LWS container; a subscription's state, to its agent and the controllers |
 | `DELETE` a subscription | Cancels it (its agent or a controller) |
 | `GET /lws/{storage}/types/index` | With `lws_index`: the distinct types of the resources the agent may read, as a paged `TypeIndex` ([Type index and search](#type-index-and-search)) |
@@ -79,7 +85,7 @@ everything in a container gets a page of its own: its `ETag` is of what it sees,
 it has no `Last-Modified`, and a page examines at most 1,000 members
 (`$settings['lws_storage_scan_limit']`), so it may hold fewer than the page
 size and go on with `next`. Its `totalItems` counts the visible members among
-the first 1,000, never more than there are (LWS Core §8.1 lets it be
+the first 1,000, never more than there are (LWS Core §7.1 lets it be
 approximate).
 
 ```sh
@@ -117,7 +123,7 @@ open question (DESIGN.md §14, Q2).
 
 A storage's controllers may do anything in it. Anyone else may do what its
 access policies allow. A policy is an `AccessPolicy` of the access profile (LWS
-Core §11.3):
+Core §10.3):
 
 - **who:** an agent, everyone (`http://xmlns.com/foaf/0.1/Agent`, with or
   without a token) or every authenticated agent
@@ -139,7 +145,7 @@ its changes, is then decided where it is now, and a container's policies cover
 what is moved into it ([Moving resources](#moving-resources)).
 
 Over LWS, agents ask for access at the storage's `AccessRequestService`, and its
-controllers grant it at its `AccessGrantService` (LWS Core §11): a grant's
+controllers grant it at its `AccessGrantService` (LWS Core §10): a grant's
 policies are stored with it, and go when it is revoked. Requests wait on the
 access page, which approves them, granting what they ask, or denies them.
 
@@ -211,7 +217,7 @@ If-Match: "…"
 ## Notifications
 
 With `lws_notify` enabled, each storage description advertises a
-`NotificationService` that offers `WebhookSubscription`s (LWS Core §10,
+`NotificationService` that offers `WebhookSubscription`s (LWS Core §9,
 [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/)).
 An agent subscribes with a `POST` of its `topic`s, the resources it is about,
 and an `inbox`:
@@ -236,8 +242,8 @@ and an `inbox`:
   per subscription. Who made a change is withheld unless the settings say
   otherwise. A new or deleted access request or grant is announced to the
   inbox it names, and a grant made by approving a request to the request's
-  inbox (LWS Core §11.6).
-- **How.** A `POST` of the `Notification` (`application/lws+json`) after the
+  inbox (LWS Core §10.6).
+- **How.** A `POST` of the `Notification` (JSON-LD in the LWS profile) after the
   response is sent, signed with HTTP Message Signatures (RFC 9421) over
   `@method`, `@scheme`, `@authority`, `@path`, `content-type` and
   `content-digest` (RFC 9530, SHA-256). The key is the site's, published in
@@ -454,8 +460,8 @@ drush lws:projection:sync content    # one
 A storage accepts RFC 9068 access tokens (`typ: at+jwt`, signed with ES256,
 ES384, EdDSA, RS256, RS384, RS512, PS256, PS384 or PS512) from one authorization server: its own, set with
 `lws:storage:create --authorization-server=<id>`, or the site's default. A token
-must name that server as `iss` and include the storage URI in `aud` (LWS Core
-§5.2.4); the site's own server issues tokens for the storage alone.
+must name that server as `iss` and include the storage URI in `aud` (LWS OAuth
+Profile §5.2.6); the site's own server issues tokens for the storage alone.
 
 Clients find the server from a refusal. A `401` names, in its challenge's
 `resource_metadata`, the protected resource metadata (RFC 9728) of the URL
@@ -473,8 +479,9 @@ below it, say `https://host.example/site`, the issuer keeps the path and its
 metadata is at `https://host.example/.well-known/lws-configuration/site`
 (RFC 8414 §3.1). Its
 token endpoint exchanges an authentication credential for a token to one of the
-site's storages (LWS Core §5.2.3), for 300 seconds by default and never longer than
-the credential lives. It takes self-signed controlled identifier credentials
+site's storages (LWS OAuth Profile §5.2.5), for 300 seconds by default and
+never longer than the credential lives. It takes self-signed controlled
+identifier credentials
 ([lws10-authn-ssi-cid](https://w3c.github.io/lws-protocol/lws10-authn-ssi-cid/)):
 a JWT the agent signs itself, whose `kid` names a key of its controlled
 identifier document. The subject may be an HTTPS URI, whose document is fetched,

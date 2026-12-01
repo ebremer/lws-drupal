@@ -70,16 +70,29 @@ These may become later steps; see [§14](#14-open-questions).
 
 | Document | Version used | Module |
 |---|---|---|
-| [lws10-core](https://www.w3.org/TR/2026/WD-lws10-core-20261109/) | **WD 2026-11-09** (the WD of 2026-10-23 carried #263 alone; section numbers as in 2026-10-19's) | `lws_storage`, `lws_authz` |
-| [lws10-authn-ssi-cid](https://www.w3.org/TR/lws10-authn-ssi-cid/) | WD 2026-10-15 (wording only since 2026-09-21; covers `did:key` and `did:web` subjects) | `lws_authz` |
-| [lws10-authn-openid](https://www.w3.org/TR/lws10-authn-openid/) | WD 2026-10-15 (wording only since 2026-08-03) | `lws_authz` |
-| [lws10-authn-saml](https://www.w3.org/TR/lws10-authn-saml/) | WD 2026-11-09 (wording and the example's XML only since 2026-08-03) | `lws_authz` (later step) |
+| [lws10-core](https://www.w3.org/TR/2026/WD-lws10-core-20261123/) | **WD 2026-11-23** (`w3c/lws-protocol` @ `81768d3`, as of 2026-11-30: JSON-LD in the LWS profile, `application/cid`, representations; its Authentication and Authorization moved to the OAuth Profile, so every section from Discovery on is numbered one lower) | `lws_storage`, `lws_authz` |
+| [lws10-oauth](https://w3c.github.io/lws-protocol/lws10-oauth/) | **ED @ `81768d3`** (new: core's Authentication §4 and Authorization §5, with their numbering; a server MUST conform to it) | `lws_authz` |
+| [lws10-authn-ssi-cid](https://www.w3.org/TR/lws10-authn-ssi-cid/) | WD 2026-11-16 (wording only since 2026-09-21, terms from the OAuth Profile; covers `did:key` and `did:web` subjects) | `lws_authz` |
+| [lws10-authn-openid](https://www.w3.org/TR/lws10-authn-openid/) | WD 2026-11-16 (wording only since 2026-08-03) | `lws_authz` |
+| [lws10-authn-saml](https://www.w3.org/TR/lws10-authn-saml/) | WD 2026-11-16 (wording and the example's XML only since 2026-08-03) | `lws_authz` (later step) |
 | lws10-authn-ssi-did-key | Discontinued 2026-09-18; subsumed by SSI-CID | not implemented on its own |
-| [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/) | ED @ `db64f56` (unchanged since `ef02548`) | `lws_notify` |
-| [lws10-index](https://w3c.github.io/lws-protocol/lws10-index/) | ED @ `db64f56` (unchanged since `ef02548`) | `lws_index` |
-| [lws10-vocab](https://w3c.github.io/lws-protocol/lws10-vocab/) | `vocabulary.yml` @ `db64f56` (unchanged since `9a08ff6`: includes `StorageResource`, and `MoveResource`, `appliesTo` and `preservesIdentifier`) | `lws` |
+| [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/) | ED @ `81768d3` (deliveries and subscriptions in JSON-LD in the LWS profile) | `lws_notify` |
+| [lws10-index](https://w3c.github.io/lws-protocol/lws10-index/) | ED @ `81768d3` (the type index and search results in JSON-LD in the LWS profile) | `lws_index` |
+| [lws10-vocab](https://w3c.github.io/lws-protocol/lws10-vocab/) | `vocabulary.yml` @ `81768d3` (adds `Representation` and `representations`; `StorageResource`, `MoveResource`, `appliesTo` and `preservesIdentifier` since `9a08ff6`) | `lws` |
 
-Section numbers below (§5.2.1 and so on) are those of the core Working Draft.
+Section numbers below (§5.2.1 and so on) are those of the core Working Draft of 23 November 2026,
+and of the LWS OAuth Profile for authentication and authorization.
+
+The **30 November changes that matter here** (step R3):
+
+- #307: **JSON-LD in the LWS profile**, `application/ld+json; profile="https://www.w3.org/ns/lws/v1"`, replaces `application/lws+json`
+  for containers, subscriptions, notifications, access requests and grants, and the index services,
+  always naming the profile in `Content-Type`;
+- #306: a storage description is **`application/cid`** (CID 1.0), not `application/lws+cid`;
+- #277: a data resource in a listing describes its **`representations`**, each with a `format` and a
+  `size`, one of them in the media type it was last created or replaced with, instead of a `format`
+  and `size` of its own;
+- #299: core's Authentication and Authorization moved, unchanged, into the **LWS OAuth Profile**.
 
 The **19 October changes that matter here** (step R1):
 
@@ -110,7 +123,7 @@ lws/                              ← this repository (composer type: drupal-mod
 ├── modules/
 │   ├── lws_authz/                "LWS Authorization" — authorization server, token validation, policy
 │   ├── lws_storage/              "LWS Storage" — the storage (resource) server
-│   ├── lws_notify/               "LWS Notifications" — §10 + webhook suite          (optional)
+│   ├── lws_notify/               "LWS Notifications" — §9 + webhook suite           (optional)
 │   ├── lws_index/                "LWS Type Index" — lws10-index                     (optional)
 │   ├── lws_identity/             "LWS Identity" — Drupal users as LWS agents        (optional)
 │   └── lws_agent_users/          "LWS Agent Users" — LWS agents as Drupal users     (optional add-on)
@@ -150,14 +163,14 @@ graph LR
   - the embedded authorization server;
   - the Drupal authentication provider that validates access tokens at the storage;
   - the policy model and its evaluation;
-  - the access request and access grant services (§11).
+  - the access request and access grant services (§10).
 
   It depends only on `lws`, so it can run as a standalone AS for remote storages.
 - **`lws_storage`** is everything about *resources*: storages, containers, data resources,
-  linksets, the storage description and the operations of §9. It asks `lws_authz` who the caller
+  linksets, the storage description and the operations of §8. It asks `lws_authz` who the caller
   is and whether the operation is allowed.
 
-Putting the PDP and §11 in `lws_authz` keeps "what is allowed" in one module. Grants are a protocol
+Putting the PDP and §10 in `lws_authz` keeps "what is allowed" in one module. Grants are a protocol
 front end over the policy store, not a storage feature.
 
 ### 3.2 The seams
@@ -189,7 +202,7 @@ interface AccessDecisionInterface {
 
 `ResourceContext` is a plain value object: storage URI, resource URI, ancestor container URIs,
 kind, media type and declared types. The PDP therefore never loads storage entities.
-`Action` is an enum of the four §11.3.2 actions plus `Control`, which covers managing grants.
+`Action` is an enum of the four §10.3.2 actions plus `Control`, which covers managing grants.
 
 ### 3.3 Request flow
 
@@ -208,8 +221,8 @@ sequenceDiagram
   A->>I: dereference sub, OIDC discovery or trusted cert (cached, SSRF-guarded)
   A-->>C: 200 access_token (at+jwt, aud=storage URI, at most 300 s), issued_token_type, token_type Bearer
   C->>S: GET /lws/alice/root/notes/ with Authorization Bearer token
-  S->>S: validate token (§5.2.4.2), then RequestingAgent, PDP, operation
-  S-->>C: 200 application/lws+json with Link and ETag headers
+  S->>S: validate token (OAuth Profile §5.2.6.2), then RequestingAgent, PDP, operation
+  S-->>C: 200 application/ld+json (LWS profile) with Link and ETag headers
 ```
 
 ---
@@ -381,17 +394,17 @@ Every write is one database transaction. The table maps each operation to its HT
 
 | Operation | Behaviour (spec §) |
 |---|---|
-| **Storage description** `GET/HEAD {s}/` | CID document ([§5.5](#55-storage-description)). `application/lws+cid` by default; `application/ld+json` and `application/json` by negotiation; otherwise `406`. `Vary: Accept`. Readable by anyone. `Link: <{s}/>; rel="…lws#storage"` (§6.1) |
-| **Read data resource** `GET/HEAD` | The stored bytes with the stored `Content-Type`. Headers: `ETag` (strong), `Last-Modified`, `Accept-Ranges: bytes`, single-range `206`/`416` (§9.3, RFC 7233), `Allow`, `Accept-Patch` (JSON resources), and `Link` for `linkset` (`type="application/linkset+json"`), `up`, `type` (`lws#DataResource` plus user types) and `lws#storage` (§9.1, §9.3). Served with Symfony `BinaryFileResponse` for local stream wrappers, and a ranged `StreamedResponse` otherwise |
-| **Read container** `GET/HEAD` | Container representation (§8.1) with items `{id, type, format, size, modified}`; `format` is always present on data resources. `application/lws+json`, which LWS Core requires, and the same document as `application/ld+json` and `application/json`; `Content-Type` names the type chosen, and `Vary: Accept` is sent. JSON-LD asked for in the LWS profile (`profile="https://www.w3.org/ns/lws/v1"`, alone or in a list) names the profile in `Content-Type`; JSON-LD asked for only in other profiles is not chosen. Turtle and the other RDF media types are not offered ([§12](#12-spec-interpretation-decisions), #18). Anything else is `406`. Paginated: see [§5.6](#56-container-listings-and-pagination) |
-| **Conditional read** | `If-None-Match` / `If-Modified-Since` → `304`; `If-Range` (§9.3; RFC 9110 §13) |
-| **Create** `POST` to a container | Creates a container when `Link: <https://www.w3.org/ns/lws#Container>; rel="type"` is present (body ignored), otherwise a data resource from the body and `Content-Type`. The name comes from the `Slug` hint, sanitised to `[A-Za-z0-9._~-]` and made unique (`a.txt` → `a-1.txt`), or else from a generated id. A name never starts with `.`: Drupal's `.htaccess` refuses such path segments with `403`. Other `Link` headers become user-managed metadata (`rel="type"` → `types`); server-managed relations in them are ignored (§9.2). Response: `201`, absolute `Location`, `Link` for `up`, `linkset` and `type`, and `ETag`. Missing target → `404`; target is not a container → `405`. Quota → `507`; rejected by a Drupal file validator → `422` |
-| **Replace** `PUT` | Data resources only. Replaces bytes and media type. Missing resource → `404` (§9.4: there is no PUT-to-create); container → `405`. `204` on success. With `Prefer: set-linkset` and `Link` headers, also replaces the user-managed links atomically and answers `Preference-Applied: set-linkset` |
+| **Storage description** `GET/HEAD {s}/` | CID document ([§5.5](#55-storage-description)). `application/cid` by default; `application/lws+cid` (the drafts before 23 November 2026), `application/ld+json` and `application/json` by negotiation; otherwise `406`. `Vary: Accept`. Readable by anyone. `Link: <{s}/>; rel="…lws#storage"` (§5.1) |
+| **Read data resource** `GET/HEAD` | The stored bytes with the stored `Content-Type`. Headers: `ETag` (strong), `Last-Modified`, `Accept-Ranges: bytes`, single-range `206`/`416` (§8.3, RFC 7233), `Allow`, `Accept-Patch` (JSON resources), and `Link` for `linkset` (`type="application/linkset+json"`), `up`, `type` (`lws#DataResource` plus user types) and `lws#storage` (§8.1, §8.3). Served with Symfony `BinaryFileResponse` for local stream wrappers, and a ranged `StreamedResponse` otherwise |
+| **Read container** `GET/HEAD` | Container representation (§7.1) with items `{id, type, representations, modified}`; a data resource has one representation, `{format, size}`, the one it is stored in. JSON-LD in the LWS profile, which LWS Core requires, always naming the profile in `Content-Type`, for `application/ld+json` with or without the profile parameter, a wildcard or no `Accept`; the same document as `application/lws+json` (the drafts before 23 November 2026) and `application/json` when the client prefers them; `Vary: Accept` is sent. JSON-LD asked for only in other profiles is not chosen. Turtle and the other RDF media types are not offered ([§12](#12-spec-interpretation-decisions), #18). Anything else is `406`. Paginated: see [§5.6](#56-container-listings-and-pagination) |
+| **Conditional read** | `If-None-Match` / `If-Modified-Since` → `304`; `If-Range` (§8.3; RFC 9110 §13) |
+| **Create** `POST` to a container | Creates a container when `Link: <https://www.w3.org/ns/lws#Container>; rel="type"` is present (body ignored), otherwise a data resource from the body and `Content-Type`. The name comes from the `Slug` hint, sanitised to `[A-Za-z0-9._~-]` and made unique (`a.txt` → `a-1.txt`), or else from a generated id. A name never starts with `.`: Drupal's `.htaccess` refuses such path segments with `403`. Other `Link` headers become user-managed metadata (`rel="type"` → `types`); server-managed relations in them are ignored (§8.2). Response: `201`, absolute `Location`, `Link` for `up`, `linkset` and `type`, and `ETag`. Missing target → `404`; target is not a container → `405`. Quota → `507`; rejected by a Drupal file validator → `422` |
+| **Replace** `PUT` | Data resources only. Replaces bytes and media type. Missing resource → `404` (§8.4: there is no PUT-to-create); container → `405`. `204` on success. With `Prefer: set-linkset` and `Link` headers, also replaces the user-managed links atomically and answers `Preference-Applied: set-linkset` |
 | **Patch** `PATCH` | `application/json-patch+json` (RFC 6902) on JSON resources (`application/json` and `*/*+json`). Optional `application/merge-patch+json`. Non-JSON resource or other patch format → `415` with `Accept-Patch`. Malformed patch → `400`; failed `test` or missing path → `409`; result not valid JSON for the media type → `422`. `Prefer: set-linkset` works as for `PUT` |
-| **Delete** `DELETE` | `204`. Removes the resource, its linkset and its parent's membership atomically (§9.5). A non-empty container without `Depth: infinity` → `409`; any other `Depth` value → `400`. Recursive delete is allowed only if the agent may delete *every* descendant, otherwise `403` and nothing is removed. The root cannot be deleted (`405`) |
+| **Delete** `DELETE` | `204`. Removes the resource, its linkset and its parent's membership atomically (§8.5). A non-empty container without `Depth: infinity` → `409`; any other `Depth` value → `400`. Recursive delete is allowed only if the agent may delete *every* descendant, otherwise `403` and nothing is removed. The root cannot be deleted (`405`) |
 | **Write preconditions** | `If-Match`, `If-None-Match`, `If-Unmodified-Since` → `412`, evaluated in RFC 9110 §13.2.2 order *inside* the transaction against a row locked with `SELECT … FOR UPDATE`, after its container's (every write locks down the tree, and the storage's quota row last). Optional per-storage `require_if_match` → `428` (off by default; see [§12](#12-spec-interpretation-decisions)) |
-| **Linkset** `GET/HEAD meta/{uuid}` | `application/linkset+json`, `{"linkset":[{"anchor":"<resource URI>", …}]}`. Includes the server-managed `up` and `type` and the user relations. `ETag`; `Allow: GET, HEAD, PUT, PATCH, OPTIONS`; `Accept-Patch: application/json-patch+json, application/merge-patch+json` (§9.1) |
-| **Linkset** `PATCH` / `PUT` | A JSON Patch applies to the **document a GET returns** (`/linkset/0/license`), not to the storage form. The result must still be a linkset for the same anchor (`422` otherwise). Changes to server-managed relations (`linkset`, `lws#storage`, the LWS class `type`s) → `409`. Another container as `up` moves the resource: `200` with the linkset, whose anchor is its new URI, and `Content-Location` ([§5.8](#58-moving-resources)); otherwise `204`. `412` on a failed precondition (§9.4). The linkset is deleted with its resource |
+| **Linkset** `GET/HEAD meta/{uuid}` | `application/linkset+json`, `{"linkset":[{"anchor":"<resource URI>", …}]}`. Includes the server-managed `up` and `type` and the user relations. `ETag`; `Allow: GET, HEAD, PUT, PATCH, OPTIONS`; `Accept-Patch: application/json-patch+json, application/merge-patch+json` (§8.1) |
+| **Linkset** `PATCH` / `PUT` | A JSON Patch applies to the **document a GET returns** (`/linkset/0/license`), not to the storage form. The result must still be a linkset for the same anchor (`422` otherwise). Changes to server-managed relations (`linkset`, `lws#storage`, the LWS class `type`s) → `409`. Another container as `up` moves the resource: `200` with the linkset, whose anchor is its new URI, and `Content-Location` ([§5.8](#58-moving-resources)); otherwise `204`. `412` on a failed precondition (§8.4). The linkset is deleted with its resource |
 | **Former URI** `GET/HEAD` | Where nothing exists, but a moved resource was: `301` with `Location`, to an agent who may read it where it is now; otherwise as for any URI where nothing exists ([§5.8](#58-moving-resources)) |
 | **`OPTIONS`** | `204` with `Allow` and `Accept-Patch` for that resource kind. Unauthenticated, as CORS preflight requires, so it is answered from the shape of the URL alone: it never reveals whether a resource exists |
 | **Errors** | `application/problem+json` (RFC 9457) everywhere |
@@ -457,7 +470,7 @@ authoritative, `lws_storage` implements `hook_file_download()`:
 
 LWS clients always read content through its LWS URL.
 
-**Containment integrity (§7.3)** comes from four mechanisms:
+**Containment integrity (§6.3)** comes from four mechanisms:
 
 - a resource and its parent's `version` are written in the same transaction;
 - `(parent, name)` is unique, so a concurrent create that loses retries with the next suffix;
@@ -490,8 +503,8 @@ LWS clients always read content through its LWS URL.
    the controller and, from A1, by the access check. For `POST` the target must be a container.
 5. **Access** (`_lws_access`).
    1. A token that was present but invalid → `401` with `error="invalid_token"`, even on public
-      resources (§5.2.4.2).
-   2. Map the method to an `Action` (§11.3.2):
+      resources (OAuth Profile §5.2.6.2).
+   2. Map the method to an `Action` (§10.3.2):
 
       | Method | Action |
       |---|---|
@@ -506,7 +519,7 @@ LWS clients always read content through its LWS URL.
       - no token → `401` challenge;
       - authenticated → `403`;
       - but `404` instead if the storage sets `conceal_existence` and the agent cannot read the
-        parent (§9.5 allows it).
+        parent (§8.5 allows it).
 6. **Controller.** Evaluate preconditions, run the operation in a transaction, and build the
    response with `LwsResponseBuilder`. The builder sends:
    - `Link` (`lws#storage` on every `GET` and `HEAD`), `ETag`, `Last-Modified`, `Allow`,
@@ -516,7 +529,7 @@ LWS clients always read content through its LWS URL.
      (see [§8.4](#84-security)).
 7. **Exception subscriber** (LWS paths only). Renders problem details. A `401` adds
    `WWW-Authenticate: Bearer resource_metadata="…"[, as_uri="…", realm="{s}/"][, error="…"]` and
-   `Link: <{s}/>; rel="…lws#storage"` (Authorization Server Discovery, §9.2;
+   `Link: <{s}/>; rel="…lws#storage"` (OAuth Profile §5.2.1, Authorization Server Discovery;
    [§6.7](#67-protected-resource-metadata-and-the-401-challenge)). A `405` adds `Allow`; a `415`
    adds `Accept-Patch`.
 8. **After commit.** The storage dispatches `LwsResourceEvent` (`created`, `updated`,
@@ -576,7 +589,7 @@ controls every storage, as a projection's does ([§5.8](#58-moving-resources)).
   Nobody can read it, as a filtered page may end on a member the agent cannot see (S5). The IV is
   a MAC of the container and the name, so one position always makes one cursor.
   - `first` (the container URI) is always present, and `next` is present when more items exist
-    (§12.1.2).
+    (§11.1.3).
   - `prev` and `last` are sent when the listing is a plain query (step 3 below); `last` starts at
     the multiple of the page size that following `next` from the first page reaches.
   - A tampered cursor, or one signed for another container (such as one deleted and created again
@@ -586,7 +599,7 @@ controls every storage, as a projection's does ([§5.8](#58-moving-resources)).
     cursor.
 - **Page size.** Set per storage (`page_size`); the default is `lws_storage.settings:page_size`,
   100. Touchstone's multi-page tests need a page size below 5 on the test storage.
-- **Authorization filtering (§7.5).** Listings come from `AccessDecisionInterface::forAgent()`.
+- **Authorization filtering (§6.5).** Listings come from `AccessDecisionInterface::forAgent()`.
   1. The PDP pre-computes the agent's applicable policies once per request.
   2. It answers per item in memory.
   3. When the agent may read the whole container subtree and no constraint narrows it, the
@@ -596,7 +609,7 @@ controls every storage, as a projection's does ([§5.8](#58-moving-resources)).
      `$settings['lws_storage_scan_limit']` members (1,000), or one page's worth if that is more;
      a page that stops early links `next` from the last member examined.
   5. `totalItems` counts the visible members among the first `lws_storage_scan_limit`, so it is
-     exact for most containers and never more than the truth, which §8.1.1 allows. An estimate
+     exact for most containers and never more than the truth, which §7.1.1 allows. An estimate
      would tell how many members the agent cannot see.
   6. A filtered page's entity tag is a hash of what it shows (`"f…"`), and it has no
      `Last-Modified`: both would otherwise change with members the agent cannot see. Every
@@ -689,14 +702,14 @@ could read it only where it was.
 
 `lws_authz` has three parts, each usable alone:
 
-1. **Token validation at the storage** (§5.2.4). Validates access tokens from the local AS or any
-   trusted external AS.
-2. **The embedded authorization server** (§5.2.2–§5.2.3). Provides metadata, JWKS and token
-   exchange, with the authentication suites as plugins.
+1. **Token validation at the storage** (OAuth Profile §5.2.6). Validates access tokens from the
+   local AS or any trusted external AS.
+2. **The embedded authorization server** (OAuth Profile §5.2.4–§5.2.5). Provides metadata, JWKS
+   and token exchange, with the authentication suites as plugins.
 3. **Policy.** Provides the PDP, the policy store, the access request and access grant services
-   (§11), and the UI.
+   (§10), and the UI.
 
-### 6.1 Token validation at the storage (§5.2.4)
+### 6.1 Token validation at the storage (OAuth Profile §5.2.6)
 
 `AccessTokenValidator` performs these checks, rejecting on any failure:
 
@@ -712,14 +725,15 @@ could read it only where it was.
    `HarnessIssuedTokens`.
    - Keys are cached in a `cache.lws` bin.
    - An unknown `kid` triggers one refetch, rate-limited by flood control (key rotation, as
-     §5.2.4.2 requires).
+     OAuth Profile §5.2.6.2 requires).
 4. **Audience.** `aud`, a string or an array of strings, must **include** the URI of the storage
-   that contains the target, with or without its trailing slash (Access Token Validation). Until
+   that contains the target, with or without its trailing slash (OAuth Profile, Token Validation). Until
    the drafts of 19 October 2026 it had to be that URI alone. This site's server issues tokens with
-   that one value, as the Security Considerations advise (Audience Binding).
+   that one value, as the OAuth Profile's Security Considerations advise (Token Security).
 5. **Time.** `exp` must be in the future; `nbf`, if present, must have passed; `iat` must not be in
    the future. Clock skew allowed: 60 s, configurable.
-6. **Required claims.** `sub` (a URI), `client_id` (a URI) and `jti` must be present (§5.2.3.2).
+6. **Required claims.** `sub` (a URI), `client_id` (a URI) and `jti` must be present
+   (OAuth Profile §5.2.5.2).
 
 The result is a `RequestingAgent(sub, client_id, iss, jti)`. Failures map to `error="invalid_token"`
 (bad signature, expired, wrong audience) or `invalid_request` (malformed), with an
@@ -738,12 +752,12 @@ mapped user (uid and roles) on the `LwsAccount`. Either way:
 - the provider applies to no other route;
 - so a bearer token can never act as a Drupal user outside LWS.
 
-### 6.2 Authorization server metadata (§5.2.2)
+### 6.2 Authorization server metadata (OAuth Profile §5.2.4)
 
 The issuer is the LWS base URL without a trailing slash. For a site at the root of its host that is
 the site origin (`https://site.example`), with no path, and the metadata URL is exactly
-`/.well-known/lws-configuration`, as §5.2.2 states. For a site below the root (base URL
-`https://host.example/site`) the issuer keeps the path, and its metadata is at
+`/.well-known/lws-configuration`, as OAuth Profile §5.2.4 states. For a site below the root
+(base URL `https://host.example/site`) the issuer keeps the path, and its metadata is at
 `https://host.example/.well-known/lws-configuration/site` (RFC 8414 §3.1). Drupal answers at its own
 `/.well-known/lws-configuration` either way, so such a site needs the web server or a proxy to send
 the RFC 8414 URL there; `hook_requirements()` fetches the metadata as a client would and checks for
@@ -777,7 +791,7 @@ With the path in the issuer each has a metadata URL of its own.
 not `"https:"`). The metadata is also served at `/.well-known/oauth-authorization-server`, for
 generic OAuth clients.
 
-### 6.3 Token exchange (§5.2.3)
+### 6.3 Token exchange (OAuth Profile §5.2.5)
 
 `POST /lws/oauth/token` takes `application/x-www-form-urlencoded`, with no client authentication
 (public clients; the client is identified by the credential). It runs these steps, stopping at the
@@ -786,10 +800,10 @@ first error:
 1. Check that `grant_type` is `urn:ietf:params:oauth:grant-type:token-exchange`. Otherwise →
    `unsupported_grant_type`.
 2. Check that `resource`, `subject_token` and `subject_token_type` are present (`resource` is
-   required by §5.2.3.1; the other two by RFC 8693). Otherwise → `invalid_request`.
+   required by OAuth Profile §5.2.5.1; the other two by RFC 8693). Otherwise → `invalid_request`.
 3. Check that `resource` is a known storage URI, local or configured remote, and is trusted
-   (§5.2.3.1): the URI the `401`'s `lws#storage` link names, not that of the resource requested,
-   which protected resource metadata names. Otherwise → `invalid_target`.
+   (OAuth Profile §5.2.5.1): the URI the `401`'s `lws#storage` link names, not that of the
+   resource requested, which protected resource metadata names. Otherwise → `invalid_target`.
 4. Select the authentication suite plugin by `subject_token_type`. A disabled or unknown type →
    `invalid_request`.
 5. The suite validates the credential ([§6.4](#64-authentication-suites)) and returns a
@@ -865,8 +879,8 @@ Being config, both deploy across environments.
 ### 6.5 Policy model and the PDP
 
 The core defines no ACL language for storages. The only policy vocabulary it defines is the
-**access profile** of §11.3, which is ODRL-based. **[D5]** The PDP uses that profile as *its own*
-policy model, so an access grant (§11) maps 1:1 to stored policy, with no translation layer.
+**access profile** of §10.3, which is ODRL-based. **[D5]** The PDP uses that profile as *its own*
+policy model, so an access grant (§10) maps 1:1 to stored policy, with no translation layer.
 
 **`lws_policy`** is a content entity, one row per `AccessPolicy` object.
 
@@ -909,7 +923,7 @@ targetMatches(p, resource):
 and format of the resource being created are checked against the request's `Link` and
 `Content-Type` headers.
 
-**Constraints** (§11.3.5). All of them must hold. Every left operand must be supported, and
+**Constraints** (§10.3.5). All of them must hold. Every left operand must be supported, and
 unknown operands or operators fail closed.
 
 | `leftOperand` | Value compared | Operators |
@@ -932,21 +946,21 @@ under `/admin/content/lws/{storage}/access`:
 - a list of active grants and pending access requests, with Approve and Deny buttons. Approve
   creates an access grant.
 
-### 6.6 Access requests and grants (§11)
+### 6.6 Access requests and grants (§10)
 
 The two services are LWS containers, rendered with the same container and pagination code as
 storage listings.
 
 | Endpoint | Who | Behaviour |
 |---|---|---|
-| `POST access/requests/` | Any authenticated agent | Validates `application/lws+json`: the `@context` includes `https://www.w3.org/ns/lws/v1`; `type` ∋ `AccessRequest`; `storage` = this storage; `access` is a non-empty list of valid `AccessPolicy` objects; `assignee` = the requesting agent (Security §16.3). `201` + `Location`. Rate-limited and size-capped |
-| `GET access/requests/[{id}]` | Controllers; the requester for their own | Listing or document (Privacy §17.1) |
+| `POST access/requests/` | Any authenticated agent | Validates JSON-LD in the LWS profile (or `application/lws+json`, `application/json`): the `@context` includes `https://www.w3.org/ns/lws/v1`; `type` ∋ `AccessRequest`; `storage` = this storage; `access` is a non-empty list of valid `AccessPolicy` objects; `assignee` = the requesting agent (Security §15.2). `201` + `Location`. Rate-limited and size-capped |
+| `GET access/requests/[{id}]` | Controllers; the requester for their own | Listing or document (Privacy §16.1) |
 | `DELETE access/requests/{id}` | Requester or controller | Cancels the request |
 | `POST access/grants/` | **Storage controllers only** (`Control`) | Validates the same way (`type` ∋ `AccessGrant`). Creates one `lws_policy` per `access` entry in the same transaction. `201` + `Location` |
-| `GET access/grants/[{id}]` | Controllers; assignees for their own. A client-constrained grant is hidden from other clients (Privacy §17.1) | Listing or document |
+| `GET access/grants/[{id}]` | Controllers; assignees for their own. A client-constrained grant is hidden from other clients (Privacy §16.1) | Listing or document |
 | `DELETE access/grants/{id}` | Controllers | Revokes the grant: deletes it and its policies atomically. Takes effect on the next request |
 
-Stored documents gain an `id`. Notifications (§11.6, SHOULD) are sent when `lws_notify` is
+Stored documents gain an `id`. Notifications (§10.6, SHOULD) are sent when `lws_notify` is
 enabled (S6):
 
 - a `Create` activity for a new access request or grant, and a `Delete` when one is cancelled,
@@ -963,11 +977,12 @@ model.
 ### 6.7 Protected resource metadata and the 401 challenge
 
 Since the drafts of 19 October 2026 a client finds the authorization server through OAuth 2.0
-Protected Resource Metadata (RFC 9728), as LWS Core's Authorization Server Discovery describes.
+Protected Resource Metadata (RFC 9728), as the LWS OAuth Profile's Authorization Server Discovery describes.
 
 - **The challenge.** Every `401` in the LWS URL space carries
   `WWW-Authenticate: Bearer resource_metadata="<URL>"` and the `lws#storage` link, now a MUST,
-  whose URI the client sends as the token request's `resource` ([§6.3](#63-token-exchange-523)).
+  whose URI the client sends as the token request's `resource`
+  ([§6.3](#63-token-exchange-oauth-profile-525)).
   The URL is that of the metadata **of the URL the client requested**: the origin of the base URL,
   `/.well-known/oauth-protected-resource`, the base URL's path, the path Drupal received (raw,
   still percent-encoded) and the query as sent (RFC 9728 §3.1). `LwsExceptionSubscriber` is the
@@ -995,7 +1010,7 @@ Protected Resource Metadata (RFC 9728), as LWS Core's Authorization Server Disco
     character for character the URL requested, since a client discards metadata whose `resource`
     is not identical to it (RFC 9728 §3.3). Nothing is decoded or normalised.
   - `authorization_servers` holds the issuer of the storage's one authorization server
-    (`AuthorizationServers::forStorage()`), which LWS Core makes REQUIRED.
+    (`AuthorizationServers::forStorage()`), which the LWS OAuth Profile makes REQUIRED.
   - There are no DPoP members (Q6), and no `resource_name`: a storage's label is published
     nowhere else.
 - **Nothing revealed, no token needed.** The path is parsed as the request for the resource
@@ -1013,9 +1028,9 @@ Protected Resource Metadata (RFC 9728), as LWS Core's Authorization Server Disco
   `https://host.example/.well-known/oauth-protected-resource/site/lws/alice/root/`, outside the
   site. The web server or a proxy must send `/.well-known/oauth-protected-resource/site/…` to the
   site's own `/.well-known/oauth-protected-resource/…`, as it sends the AS metadata
-  ([§6.2](#62-authorization-server-metadata-522)). The status report (`lws_storage`) fetches the
-  metadata of the first storage as a client would, and says where to send it when it does not
-  arrive.
+  ([§6.2](#62-authorization-server-metadata-oauth-profile-524)). The status report
+  (`lws_storage`) fetches the metadata of the first storage as a client would, and says where to
+  send it when it does not arrive.
 
 ---
 
@@ -1024,24 +1039,24 @@ Protected Resource Metadata (RFC 9728), as LWS Core's Authorization Server Disco
 These come after the two core modules ([§10](#10-implementation-plan), steps S6–S8, I1 and U1). They
 are described briefly here; each gets its own design note when it starts.
 
-### 7.1 `lws_notify`: notifications (§10) and the webhook suite
+### 7.1 `lws_notify`: notifications (§9) and the webhook suite
 
 - **Discovery.** `NotificationService` at `{s}/notifications/`, with `subscriptionType:
   ["WebhookSubscription"]`.
-- **Subscriptions.** `POST` (`application/lws+json`: `type`, `topic[]`, `inbox`, `expires`) → `201`
+- **Subscriptions.** `POST` (JSON-LD in the LWS profile, or `application/lws+json`: `type`, `topic[]`, `inbox`, `expires`) → `201`
   with `Location` and `{type, subscription, expires}`.
-  - The subscriber must be able to read every topic (§10.3.3), through its client.
+  - The subscriber must be able to read every topic (§9.3.3), through its client.
   - Topics are resources of the storage; the storage URI stands for its root container.
   - A subscription is stored as an `lws_subscription` entity, with the subscriber's agent and
     client.
   - `GET` lists the caller's live subscriptions as an LWS container; `GET`/`DELETE` act on one,
     for its agent or a controller.
 - **Delivery.**
-  1. `LwsResourceEvent`s become `Create`, `Update`, `Delete` or `Move` activities (§10.2.3); a
+  1. `LwsResourceEvent`s become `Create`, `Update`, `Delete` or `Move` activities (§9.2.3); a
      subscriber who could read a moved resource only where it was gets a `Delete` of its former
      URI ([§5.8](#58-moving-resources)).
   2. Each subscription that covers the resource is checked against the PDP **when the change is
-     made**, for the subscriber's agent and client (§10.3.3). A queued retry checks again.
+     made**, for the subscriber's agent and client (§9.3.3). A queued retry checks again.
   3. A request's activities are batched, one notification per subscription or inbox, and
      delivered after the response is sent. Later retries, and what does not fit the time budget,
      go through the Queue API, on cron.
@@ -1052,7 +1067,7 @@ are described briefly here; each gets its own design note when it starts.
      failure deactivates the subscription, and `410 Gone` does at once.
 - **Signing key.** The site's P-256 key, kept like the authorization server's, published in every
   storage description as a `verificationMethod` (`JsonWebKey`) referenced from `authentication`.
-- **Privacy.** `actor` is omitted unless configured (Privacy §17.2). The SSRF guard applies to
+- **Privacy.** `actor` is omitted unless configured (Privacy §16.2). The SSRF guard applies to
   inbox URLs, when subscribing and at every delivery.
 
 ### 7.2 `lws_index`: type index and type search
@@ -1156,11 +1171,11 @@ It is the inverse of `lws_identity`, which gives Drupal users agent URIs.
 
 | Header | When |
 |---|---|
-| `Link … rel="https://www.w3.org/ns/lws#storage"` | Always (§6.1.2), including linksets, service containers and the description itself |
-| `Link … rel="up"` | Any non-root resource (§7.2) |
+| `Link … rel="https://www.w3.org/ns/lws#storage"` | Always (§5.1.2), including linksets, service containers and the description itself |
+| `Link … rel="up"` | Any non-root resource (§6.2) |
 | `Link … rel="linkset"; type="application/linkset+json"` | Any resource |
 | `Link … rel="type"` | The LWS class, plus each user type |
-| `ETag` | Always (§9.1, §9.3) |
+| `ETag` | Always (§8.1, §8.3) |
 
 ### 8.2 CORS
 
@@ -1205,7 +1220,7 @@ Core's site-wide `cors.config` can stay off.
 | SSRF through `sub`, `iss`, `jwks_uri` and inbox URLs | `lws.outbound_http` guard ([§6.4](#64-authentication-suites)) |
 | Resource exhaustion | Quotas (`507`), upload caps, recursive-delete limit (`lws_storage.settings:max_recursive_delete`, which bounds the move of a container too; above it → `422` with a problem detail), page-size cap, flood control on the token endpoint, access-request service and subscriptions. Since S5: bodies are refused by their `Content-Length` before they are read (`413`, or `507` when the quota cannot hold them), small bodies (linksets, patches, access documents) are read no further than their limit, a recursive delete counts before it loads or locks anything, a filtered listing examines a bounded number of members, a patch has at most 1,000 operations and 32 `copy`s, and a patched document may not grow past its limit, user types are at most 32 URIs of at most 2,048 bytes, and paths at most 2,048 characters |
 | Bypassing LWS policy through core's private-file route (`/system/files/…`) or image styles | `hook_file_download()` returns `-1` for every LWS file to users without `administer lws storages` ([§5.3](#53-content-as-managed-files)). Administrators get it as an attachment, with `CSP: sandbox` (S5) |
-| Information disclosure | Listings filtered per agent (§7.5). Optional `404` concealment. Problem details never echo token contents. Grants and requests visible only to the parties involved (§17.1). A former URI redirects only an agent who may read the moved resource, and a move is told to a subscriber who may not read it where it is now as a `Delete` ([§5.8](#58-moving-resources)) |
+| Information disclosure | Listings filtered per agent (§6.5). Optional `404` concealment. Problem details never echo token contents. Grants and requests visible only to the parties involved (§16.1). A former URI redirects only an agent who may read the moved resource, and a move is told to a subscriber who may not read it where it is now as a `Delete` ([§5.8](#58-moving-resources)) |
 | Moves widening or narrowing access | A move needs `Delete` on the resource and all it holds and `Create` in the destination, so it reaches no further than a delete and a create would. Policies are not moved: the destination's apply. The capability is described only for what `move_applies_to` names, and moving can be turned off |
 | Path traversal and name tricks | Content file URIs are made of UUIDs. Names are segment-validated: no `/`, `.` or `..`, no control characters, case-sensitive. Names made from `Slug` are ASCII (`[A-Za-z0-9._~-]`), so there is nothing to normalise; only `createContainer()` (Drush, tests) takes others, as given. A name and its twin with or without the slash (`notes`, `notes/`) are never both taken, and policy targets match exactly. Paths are at most 2,048 characters (`400` beyond) |
 
@@ -1314,7 +1329,7 @@ The MySQL, MariaDB and PostgreSQL CI followed after S7 ("After S7: the database 
   - the `lws.storage_service` tag.
 - **Auth:** none yet. Kernel and functional tests inject a `RequestingAgent` through a test-only
   authentication provider.
-- **Spec:** §6.1, §7.1, §7.2, §8.1.
+- **Spec:** §5.1, §6.1, §6.2, §7.1.
 - **Exit:** functional tests show that the description validates through
   `Model\StorageDescription::parse()` and that the root listing validates through
   `ContainerPage::parse()`.
@@ -1354,7 +1369,7 @@ The MySQL, MariaDB and PostgreSQL CI followed after S7 ("After S7: the database 
     queue;
   - ETags, `Last-Modified`, and conditional requests (`304`, `412`, `428` option);
   - quotas (`507`), problem details, and `OPTIONS` with `Allow`.
-- **Spec:** §7.3, §9.2, §9.3, §9.4 (PUT), §9.5, §9.6.
+- **Spec:** §6.3, §8.2, §8.3, §8.4 (PUT), §8.5, §8.7.
 - **Exit:** kernel tests on containment integrity under concurrent creates (two processes, same
   `Slug`); functional tests for every status code in [§5.2](#52-operations); the PHP client's
   `quickstart.php`, with auth disabled, runs green.
@@ -1363,7 +1378,7 @@ The MySQL, MariaDB and PostgreSQL CI followed after S7 ("After S7: the database 
 
 - **More was built:**
   - a read-only linkset at `meta/{uuid}` with the server-managed `up` and `type`, because every
-    create, read and listing must link one (§9.1); S4 makes it writable;
+    create, read and listing must link one (§8.1); S4 makes it writable;
   - the `lws:gc` Drush command, which sweeps unused file entities and bytes left without one
     (older than an hour, so a write in progress is never touched);
   - `drush lws:storage:create --quota`, and used and quota bytes in `lws:storage:list`.
@@ -1407,7 +1422,7 @@ The MySQL, MariaDB and PostgreSQL CI followed after S7 ("After S7: the database 
   - keyset pagination (`first`, `next`, `prev`);
   - the `forAgent()` filtering hook, using a stub PDP until A3;
   - `totalItems`.
-- **Spec:** §7.5, §8.1, §12.1.
+- **Spec:** §6.5, §7.1, §11.1.
 - **Exit:** with a page size of 5, the client's `listContainer()` walks 8 items across 2 pages;
   stale cursors give `404`.
 
@@ -1439,7 +1454,7 @@ The MySQL, MariaDB and PostgreSQL CI followed after S7 ("After S7: the database 
   - `PATCH` on JSON data resources (JSON Patch, plus merge patch as an option);
   - `Accept-Patch` and the `PatchSupport` capability;
   - the upstream `JsonPatch::apply()`.
-- **Spec:** §9.1, §9.2 (initial metadata), §9.4.
+- **Spec:** §8.1, §8.2 (initial metadata), §8.4.
 - **Exit:** the JSON Patch fixture suite passes. Linkset round-trips go through
   `Model\Linkset::parse()`.
 
@@ -1627,8 +1642,8 @@ The MySQL, MariaDB and PostgreSQL CI followed after S7 ("After S7: the database 
 **S6. Notifications (`lws_notify`).**
 
 - **Scope:** the notification service and webhook subscriptions; delivering changes to resources,
-  and access requests and grants; signing ([§7.1](#71-lws_notify-notifications-10-and-the-webhook-suite)).
-- **Spec:** §10, §11.6, §17.2; lws10-notifications-webhook.
+  and access requests and grants; signing ([§7.1](#71-lws_notify-notifications-9-and-the-webhook-suite)).
+- **Spec:** §9, §10.6, §16.2; lws10-notifications-webhook.
 - **Exit:** Touchstone's notification tests, in `core`, and its webhook suite pass.
 
 **Done.** Differences from the plan above:
@@ -1954,12 +1969,12 @@ one of the two failed with a duplicate key.
 
 - **Scope:**
   - the `lws_bearer` authentication provider and `LwsAccount`;
-  - `AccessTokenValidator` (§5.2.4.2), the `lws_trusted_as` config entity, pinned JWKS,
-    JWKS discovery, caching and rotation;
+  - `AccessTokenValidator` (OAuth Profile §5.2.6.2), the `lws_trusted_as` config entity,
+    pinned JWKS, JWKS discovery, caching and rotation;
   - the `_lws_access` check, wired to a default PDP (controllers only, public read optional);
   - the `401` challenge (`as_uri`, `realm`, `error`, `lws#storage` link), and `403` vs `404`;
   - coexistence with `simple_oauth`.
-- **Spec:** §5.2.1, §5.2.4.
+- **Spec:** OAuth Profile §5.2.1, §5.2.6.
 - **Exit:**
   - functional tests with tokens signed by a test key that cover each validation failure:
     signature, issuer, multiple or wrong `aud`, `exp`, `nbf`, `iat`, `typ`, `alg: none`;
@@ -2007,11 +2022,12 @@ one of the two failed with a duplicate key.
 - **Scope:**
   - `/.well-known/lws-configuration` and `/lws/oauth/jwks`;
   - key management with `drush lws:key:rotate`;
-  - the token endpoint ([§6.3](#63-token-exchange-523)) and the authentication-suite plugin type;
+  - the token endpoint ([§6.3](#63-token-exchange-oauth-profile-525)) and the authentication-suite
+    plugin type;
   - the **SSI-CID** suite with HTTPS, `did:key` and `did:web` subjects;
   - storage-registry checks for `resource`;
   - flood control.
-- **Spec:** §4, §5.2.2, §5.2.3, lws10-authn-ssi-cid.
+- **Spec:** OAuth Profile §4, §5.2.4, §5.2.5, lws10-authn-ssi-cid.
 - **Exit:** the PHP client's `TokenExchangeAuthenticator` with `SelfSignedCredentials::didKey()`
   runs `quickstart.php` end to end with no shortcuts. The Touchstone areas
   `authorization_server`, `storage_authorization` and `auth/cid` pass.
@@ -2023,7 +2039,7 @@ one of the two failed with a duplicate key.
     for generic OAuth clients. It lists the token types and subject identifier types of the enabled
     suites only;
   - the key set at `{prefix}/oauth/jwks`, and the token endpoint at `{prefix}/oauth/token`, which
-    follows [§6.3](#63-token-exchange-523):
+    follows [§6.3](#63-token-exchange-oauth-profile-525):
     - errors are RFC 6749 §5.2 JSON with `no-store`;
     - a `resource` that is not a storage of this site trusting this server is `invalid_target`,
       as is an `audience` other than that storage;
@@ -2088,7 +2104,7 @@ one of the two failed with a duplicate key.
   - `forAgent()` for listings;
   - controllers, public and (optionally) authenticated-agent access;
   - the "Share" UI and the policy list.
-- **Spec:** §2.2, §7.5, §11.3.
+- **Spec:** §2.2, §6.5, §10.3.
 - **Exit:** a unit-test matrix over actions × target types × constraints × operators, all
   fail-closed. Functional tests show alice, bob and anonymous seeing different listings of the
   same container.
@@ -2150,13 +2166,13 @@ one of the two failed with a duplicate key.
 **A4. Access request and access grant services.**
 
 - **Scope:**
-  - both endpoints ([§6.6](#66-access-requests-and-grants-11)), document validation with the
+  - both endpoints ([§6.6](#66-access-requests-and-grants-10)), document validation with the
     client's `Access\*` parsers in tests;
   - grant ⇄ policy transactions and revocation;
   - privacy filtering;
   - notification hooks, which become active with `lws_notify`;
   - the approve and deny UI.
-- **Spec:** §11, §16.3, §17.1.
+- **Spec:** §10, §15.2, §16.1.
 - **Exit:** the Touchstone `access_grants` area passes; revoking a grant takes effect on the next
   request.
 
@@ -2179,7 +2195,7 @@ one of the two failed with a duplicate key.
       too large `413`;
   - a grant becomes one `lws_policy` per policy, source `grant:{uuid}`, in the same transaction.
     `DELETE` revokes it with its policies, also in one transaction, effective on the next request;
-  - privacy (§17.1): controllers see everything, and a submitter sees its own entries. A grant is
+  - privacy (§16.1): controllers see everything, and a submitter sees its own entries. A grant is
     also visible to the agents its policies name, except through a client that every such
     policy's `client` constraint excludes;
   - `DELETE` cancels a request (its submitter or a controller) or revokes a grant (a controller);
@@ -2479,8 +2495,8 @@ section references dynamic, and the section numbers did not change.
 resource there. So whoever may create there (the storage's controllers, an agent within a policy,
 or the public within one) reaches `post()`, which answers `404` for a missing container. There is no
 create-by-`PUT`, and nothing is created on the way. Whoever may not is refused as at any URI there:
-`403`, `404` with `conceal_existence` (the new MAY, which §9.5 already allowed for deletes), `401`
-with the challenge without a token. The references to that setting now cite §9.7.
+`403`, `404` with `conceal_existence` (the new MAY, which §8.5 already allowed for deletes), `401`
+with the challenge without a token. The references to that setting now cite §8.7.
 
 - **Verified:**
   - a kernel test, `PolicyAccessTest::testCreateInMissingContainer`: the core's example, and every
@@ -2491,10 +2507,55 @@ with the challenge without a token. The references to that setting now cite §9.
   - 765 tests pass on SQLite, and the new test's file on MySQL 8.4, MariaDB 11.8 and PostgreSQL 17;
     phpcs and phpstan (level 8) are clean on the changed files.
 
+**R3. The drafts of 30 November 2026.** The core Working Draft `WD-lws10-core-20261123`
+(`w3c/lws-protocol` @ `81768d3`, as it stood on 30 November), the authentication suites' of 16
+November (wording, and terms from the new profile), and the editor's drafts of the **LWS OAuth
+Profile**, the vocabulary, the index services and the webhook suite. Three changes are normative
+for a storage, and each needed code:
+
+- **#307, JSON-LD in the LWS profile.** `application/ld+json; profile="https://www.w3.org/ns/lws/v1"` replaces
+  `application/lws+json` wherever the drafts named it: container representations, subscription
+  requests and responses, webhook deliveries, access requests and grants, and the index services'
+  answers; a server MUST include the profile parameter in `Content-Type`. `MediaTypeNegotiator`
+  gives a type it chose without a profile named the server's first profile for it, so JSON-LD in
+  the profile names it whether or not the client asked; containers, the access and notification
+  services and the index offer `application/ld+json` first, then `application/lws+json`, then
+  `application/json`, and entries (an access document, a subscription) are in the profile too.
+  Deliveries are signed as the new type. Request bodies are taken in all three.
+- **#306, `application/cid`.** The storage description is offered as `application/cid` first, then
+  `application/lws+cid`, `application/ld+json` and `application/json`.
+- **#277, representations.** `ResourceLinks::describe()` gives a data resource
+  `"representations": [{"format", "size"}]`, the one representation it is stored in, in place of
+  its own `format` and `size`; listings, search results and the access and notification services'
+  members alike.
+- **#299, the LWS OAuth Profile.** Core's Authentication (§4) and Authorization (§5) moved, with
+  their numbering, into `lws10-oauth`; core requires a server to conform to it and allows other
+  authorization mechanisms. No behaviour changed. Every citation of them now names the profile, and
+  every other core citation moved down by one section (§9.2 is §8.2, §11 is §10, and so on); a
+  number of citations that had been left at the numbering of 5 October 2026 were corrected too.
+
+**The earlier drafts' media types are still answered.** A client that ranks `application/lws+json`
+or `application/lws+cid` strictly above the current type gets the same document under that name
+(`Drupal\lws\Http\EarlierMediaType`), and `application/lws+json` bodies are accepted, so that
+clients of the earlier drafts keep working. `ebremer/lws-client` `d3202ec` (the same drafts) is
+needed for `MediaType::LWS_JSONLD` and `MediaType::CID`.
+
+- **Verified:**
+  - 772 tests pass on SQLite (`StorageHttpTest::testMemberRepresentations`,
+    `MediaTypeNegotiatorTest::testNoAcceptHeader` and five negotiation cases are new; the profile, storage description, access, notification and index tests follow
+    the new types), and the eight changed kernel test files on MySQL 8.4, MariaDB 11.8 and
+    PostgreSQL 17; phpcs is clean, and phpstan (level 8) on the changed files;
+  - Touchstone master `3d81dd9` (its D-0115 baseline, these specifications: 221 tests), locally
+    (`run-all.sh --no-build`, the target image built from this branch with lws-client `d3202ec`'s
+    PHP library over it): its first run found that a request without an `Accept` header got
+    `application/ld+json` without the profile (a subscription's response, a type search), which the
+    kernel tests could not see, as `Request::create()` always sets one; fixed, and run `e0e7d18f`
+    is conformant: 209 passed, 0 failed, 12 inapplicable.
+
 ### Build order and milestones
 
 ```
-Step 0 ─ S1 ─ A1 ─ S2 ─ S3 ─ S4 ─ A2 ─ A3 ─ A4 ─ S5 ─ A5 ─ (S6 notify) ─ (S7 index) ─ (I1 identity) ─ (U1 agent users) ─ (S8 projection) ─ R1 ─ R2
+Step 0 ─ S1 ─ A1 ─ S2 ─ S3 ─ S4 ─ A2 ─ A3 ─ A4 ─ S5 ─ A5 ─ (S6 notify) ─ (S7 index) ─ (I1 identity) ─ (U1 agent users) ─ (S8 projection) ─ R1 ─ R2 ─ R3
             │              │         │              │
            M1             M2        M3             M4
 ```
@@ -2557,23 +2618,23 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | # | Topic | Choice here | Reason / note |
 |---|---|---|---|
 | 1 | Storage URI vs root container | Distinct: `{s}/` and `{s}/root/` [D2] | Spec example; the client's interop layout; no conneg overloading. *`lws-server` makes them the same URI* |
-| 2 | Linkset URIs | `{s}/meta/{uuid}` | Server-managed, collision-free, discoverable only through `rel="linkset"` (§9.1). Spec examples use `….meta`; both conform |
+| 2 | Linkset URIs | `{s}/meta/{uuid}` | Server-managed, collision-free, discoverable only through `rel="linkset"` (§8.1). Spec examples use `….meta`; both conform |
 | 3 | Identity hint | `Slug` honoured, sanitised and uniquified | The draft no longer names `Slug` (#224), but clients and Touchstone send it |
-| 4 | `PUT` to a missing resource | `404`; there is no create-by-PUT | §9.4 |
+| 4 | `PUT` to a missing resource | `404`; there is no create-by-PUT | §8.4 |
 | 5 | `If-Match` on writes | Optional (`require_if_match`, default **off**) | Spec SHOULD. *`lws-server` requires it (`428`)* |
-| 6 | Policy scope over containers | Recursive: a target URI covers its descendants [D6] | Mirrors subscription scope (§10.3.2); otherwise a container grant would grant only the listing |
+| 6 | Policy scope over containers | Recursive: a target URI covers its descendants [D6] | Mirrors subscription scope (§9.3.2); otherwise a container grant would grant only the listing |
 | 7 | `purpose` constraint | Fails closed unless a purpose source is configured [D7] | The core defines no way for a request to state a purpose |
 | 8 | Grant without `target` | Refused (`422`) | The profile makes it OPTIONAL, but "everything" or "nothing" are both surprising. Same as `lws-server` |
 | 9 | Public and authenticated assignees | `foaf:Agent` (spec); `acl:AuthenticatedAgent` as an extension | The core names only `foaf:Agent` |
 | 10 | OpenID `aud` must include the AS | Yes by default, relaxable per trusted issuer | The suite says SHOULD; accepting any ID token lets any relying party replay it at this AS |
 | 11 | OpenID client | `azp` required | The suite says the ID token MUST use `azp` for the client |
 | 12 | Credentials presented directly to the storage | Not accepted; token exchange only | The baseline mechanism. *`lws-server` accepts them by default* |
-| 13 | JSON Patch on non-JSON resources | `415` with `Accept-Patch` | §9.4 requires support "minimally"; patching non-JSON representations is ill-defined |
+| 13 | JSON Patch on non-JSON resources | `415` with `Accept-Patch` | §8.4 requires support "minimally"; patching non-JSON representations is ill-defined |
 | 14 | `PreferLinkRelations` syntax | `Prefer: include="rel …"` / `omit="rel …"` on linkset reads (step S4, may slip) | The core names the preference, not its syntax; the syntax matches `lws-server` |
-| 15 | Denied but existing | `403` by default; `404` when `conceal_existence` is on | §9.5 MUST `403`, MAY `404`; since 9 November 2026 §9.7 allows `404` for `403` for every operation |
-| 16 | Notification payload for access requests and grants | The core notification data model | §11.6 is marked "needs to align" |
+| 15 | Denied but existing | `403` by default; `404` when `conceal_existence` is on | §8.5 MUST `403`, MAY `404`; since 9 November 2026 §8.7 allows `404` for `403` for every operation |
+| 16 | Notification payload for access requests and grants | The core notification data model | §10.6 is marked "needs to align" |
 | 17 | Drupal role assignees | Extension URIs `…/lws/roles/{role}` (with `lws_agent_users`) | The access profile allows any URI as an `assignee`; role membership stays inside Drupal and is never disclosed |
-| 18 | Containers in RDF media types | Only `application/lws+json`, and the same document as `application/ld+json` (in the LWS profile when asked) and as `application/json`. `text/turtle`, `application/trig`, `application/n-triples` and `application/n-quads` → `406`, in the profile or not. JSON-LD asked for only in other profiles, JSON-LD's own forms (`…/json-ld#compacted`) among them, is not chosen | The drafts require only `lws+json` (LWS Profile, Content Negotiation), and a server must not choose an RDF media type it cannot produce the profile in. Turtle isomorphic to the `lws+json` needs a JSON-LD 1.1 processor, which this module does not have ([§1](#1-goals-and-non-goals)). *`lws-server` serves Turtle, N-Triples, RDF/XML, TriG and N-Quads in the profile, derived from the `lws+json` page* |
+| 18 | Containers in RDF media types | Only JSON-LD in the LWS profile (`application/lws+json` before 23 November 2026), and the same document as `application/lws+json` and as `application/json`. `text/turtle`, `application/trig`, `application/n-triples` and `application/n-quads` → `406`, in the profile or not. JSON-LD asked for only in other profiles, JSON-LD's own forms (`…/json-ld#compacted`) among them, is not chosen | The drafts require only JSON-LD in the LWS profile (LWS Profile, Content Negotiation), and a server must not choose an RDF media type it cannot produce the profile in. Turtle isomorphic to the JSON-LD needs a JSON-LD 1.1 processor, which this module does not have ([§1](#1-goals-and-non-goals)). *`lws-server` serves Turtle, N-Triples, RDF/XML, TriG and N-Quads in the profile, derived from the `lws+json` page* |
 | 19 | The LWS profile beyond containers | The notification service's listing and the access request and grant services, which are LWS containers, negotiate as containers do. Their entries, the type index and pages of search results are in no profile: JSON-LD asked for in one is not chosen for them, and none is named | The profile is defined for container representations, and lws10-index says a search's `ContainerPage` is not one. *`lws-server` does the same* |
 | 20 | `as_uri` and `realm` in challenges | Still sent, after `resource_metadata`, unless `lws_authz.settings:legacy_challenge` is off | The drafts of 19 October 2026 replaced them but allow other parameters, and clients of earlier drafts look for them. *`lws-server` does the same (`lws.oauth.legacy-challenge`)* |
 | 21 | Protected resource metadata of URLs that name no protected resource | `404` for a path that names no storage, a storage without an authorization server, or a place where nothing can be; the same document for every other URL of a storage, whether anything is there or not | Storages are public, so the `404` reveals nothing, and within a storage nothing stored is looked up ([§6.7](#67-protected-resource-metadata-and-the-401-challenge)). *`lws-server` holds one storage, and answers every path alike* |
@@ -2595,7 +2656,7 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | **D2** | URL layout | `{prefix}/{slug}/` storage, `…/root/` root, services beside the root |
 | **D3** | `PatchSupport` capability IRI | Same IRI as `lws-server` (`lws#PatchSupport`, not yet in the vocabulary); clients rely on `Accept-Patch` |
 | **D4** | LWS agents vs Drupal users | Agents are not users by default; the `lws_agent_users` add-on maps them (D15) |
-| **D5** | Policy model | The §11.3 access profile *is* the policy model; grants map 1:1 to policies |
+| **D5** | Policy model | The §10.3 access profile *is* the policy model; grants map 1:1 to policies |
 | **D6** | Policy scope | Recursive over containment |
 | **D7** | `purpose` | Fail closed |
 | **D8** | Hosting | Recommend a separate cookie-less hostname for LWS; always send `CSP: sandbox` |
@@ -2603,7 +2664,7 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | **D10** | Entities over custom tables | Content entities for storages, resources, policies, grants, requests and subscriptions. This gives Views, admin UI and hooks; hot paths use direct SQL where the entity query is too slow |
 | **D11** | Content storage | Managed `file` entities, one per content version, in a stream wrapper (`private://` by default). Atomic reference swap; usage-aware deletion; core file validators apply; direct `/system/files` downloads denied |
 | **D12** | Cookies on LWS routes | Never; `lws_bearer` only |
-| **D13** | AS issuer | The LWS base URL: the site origin for a site at the root of its host, so its metadata sits exactly at `/.well-known/lws-configuration`; with the path for a site below it, whose metadata is at that URL followed by the path (RFC 8414 §3.1; changed 2026-10-14, [§6.2](#62-authorization-server-metadata-522)) |
+| **D13** | AS issuer | The LWS base URL: the site origin for a site at the root of its host, so its metadata sits exactly at `/.well-known/lws-configuration`; with the path for a site below it, whose metadata is at that URL followed by the path (RFC 8414 §3.1; changed 2026-10-14, [§6.2](#62-authorization-server-metadata-oauth-profile-524)) |
 | **D14** | Build order | A1 before S2: no unauthenticated mode, ever |
 | **D15** | External agents as Drupal users | Optional add-on `lws_agent_users` over contrib `externalauth`; `link_only` by default (Q9); roles as assignees, blocking, a restricted bypass permission |
 
@@ -2644,29 +2705,29 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 
 ## Appendix A: Core MUST checklist
 
-Each MUST in LWS Core (WD 2026-10-19) that falls on a server, and the step that delivers it.
+Each MUST in LWS Core (WD 2026-11-23) and the LWS OAuth Profile (ED as of 2026-11-30) that falls on a server, and the step that delivers it.
 
 | § | Requirement | Step |
 |---|---|---|
-| 5.2.1 | `401` carries `WWW-Authenticate` with `resource_metadata` (RFC 9728), the URL of the protected resource metadata of the URL requested, which names an authorization server, and a `Link` to the storage (drafts of 19 October 2026; `as_uri` and `realm` before) | A1, [§6.7](#67-protected-resource-metadata-and-the-401-challenge) |
-| 5.2.2 | AS metadata (RFC 8414) at `/.well-known/lws-configuration` | A2 |
-| 5.2.3.1 | Token endpoint supports token exchange; `resource` required and must be a known, trusted storage; all presented tokens validated | A2 |
-| 5.2.3.2 | RFC 6749 §5.1 response; RFC 9068 token with `sub`, `iss`, `client_id`, `aud`, `exp`, `iat`, `jti`; §5.2 errors | A2 |
-| 5.2.4.2 | Signature (from `jwks_uri`, key rotation), `iss`, `aud` including the storage URI (a single `aud` before 19 October 2026), `exp`/`nbf`/`iat`; `401` with `resource_metadata` and `error` on failure; deny when policy forbids | A1, A3 |
-| 6.1.1 | Description: `id` = storage URI, `type` ∋ `Storage`, `service` with `StorageRoot` | S1 |
-| 6.1.2 | `Link rel="…lws#storage"` on every `GET`/`HEAD`; storage URI returns `application/lws+cid` | S1 |
-| 6.1.5 | `@context` begins `[cid/v1, lws/v1]` | S1 |
-| 7.2 | `rel="up"` on every non-root resource | S1–S2 |
-| 7.3 | Atomic membership on create and delete; no orphans, no cycles | S2 |
-| 7.5 | A listing includes every readable member | S3, A3 |
-| 8.1 | `id`, `type`, `totalItems`, `items` (empty array when empty); item `id` and `type`; `format` for data resources | S3 |
-| 9 (intro) | Operations are atomic | S2 |
-| 9.1 | Linkset for every resource, `application/linkset+json`, discoverable by `rel="linkset"`; `Allow` lists `GET` and `PATCH`; `Accept-Patch: application/json-patch+json`; JSON Patch supported; `ETag` on `GET`/`HEAD`; `405` for unsupported `PUT`; linkset deleted with its resource | S4 |
-| 9.2 | `201` + `Location`; `up`, `linkset` (+ `type`) links; server metadata not overridable by client links; creating a container needs the `lws#Container` type link; missing container → *Target Not Found*, `404`, for whoever may create there (#263, R2), one container level per create | S2, S4 |
-| 9.3 | Range requests; `ETag`; `Link` for `linkset`, `up` and `type`; `HEAD` supported | S2 |
-| 9.4 | PUT/PATCH change content only, unless `Prefer: set-linkset` (then honoured or `501`/ignored); JSON Patch supported; `412` on a failed precondition | S2, S4 |
-| 9.5 | Atomic removal from the parent; non-empty container without recursion → `409`; `204`; `403` vs `401` | S2, A1 |
-| 9 (Moving Resources) | A storage that lets clients move resources describes `MoveResource` (`appliesTo`, `preservesIdentifier`); one that does not refuses a change of `up`. The destination is an existing container; no cycles; atomic; delete on the resource (recursively for a container) and create in the destination authorized first; content and user metadata kept; `200` with the linkset and `Content-Location` when the identifier changes; one `Move` with `origin` and `target` | R1, [§5.8](#58-moving-resources) |
-| 10.x | `NotificationService`, data model, authorization at subscription and at delivery (if advertised) | S6 |
-| 11.x | Services advertised; `Location` on `POST`; JSON-LD serialization; actions and constraints supported (if advertised) | A4 |
-| 12.1 | Description serializable as `application/lws+cid`; containers support `application/lws+json`, with `Content-Type` naming the type chosen; an RDF media type with the LWS profile is chosen only if the server produces the profile in it, and then names it (`lws+json`/`ld+json`/`json` equivalence before 19 October 2026); pagination `first`, `next`, `200` | S1, S3 |
+| OAuth Profile 5.2.1 | `401` carries `WWW-Authenticate` with `resource_metadata` (RFC 9728), the URL of the protected resource metadata of the URL requested, which names an authorization server, and a `Link` to the storage (drafts of 19 October 2026; `as_uri` and `realm` before) | A1, [§6.7](#67-protected-resource-metadata-and-the-401-challenge) |
+| OAuth Profile 5.2.4 | AS metadata (RFC 8414) at `/.well-known/lws-configuration` | A2 |
+| OAuth Profile 5.2.5.1 | Token endpoint supports token exchange; `resource` required and must be a known, trusted storage; all presented tokens validated | A2 |
+| OAuth Profile 5.2.5.2 | RFC 6749 §5.1 response; RFC 9068 token with `sub`, `iss`, `client_id`, `aud`, `exp`, `iat`, `jti`; §5.2 errors | A2 |
+| OAuth Profile 5.2.6.2 | Signature (from `jwks_uri`, key rotation), `iss`, `aud` including the storage URI (a single `aud` before 19 October 2026), `exp`/`nbf`/`iat`; `401` with `resource_metadata` and `error` on failure; deny when policy forbids | A1, A3 |
+| 5.1.1 | Description: `id` = storage URI, `type` ∋ `Storage`, `service` with `StorageRoot` | S1 |
+| 5.1.2 | `Link rel="…lws#storage"` on every `GET`/`HEAD`; storage URI returns `application/cid` (`application/lws+cid` before 23 November 2026, R3) | S1, R3 |
+| 5.1.5 | `@context` begins `[cid/v1, lws/v1]` | S1 |
+| 6.2 | `rel="up"` on every non-root resource | S1–S2 |
+| 6.3 | Atomic membership on create and delete; no orphans, no cycles | S2 |
+| 6.5 | A listing includes every readable member | S3, A3 |
+| 7.1 | `id`, `type`, `totalItems`, `items` (empty array when empty); item `id` and `type`; `representations` for data resources, each with `format` (and `size`), the stored media type among them (a `format` of their own before 23 November 2026, R3) | S3, R3 |
+| 8 (intro) | Operations are atomic | S2 |
+| 8.1 | Linkset for every resource, `application/linkset+json`, discoverable by `rel="linkset"`; `Allow` lists `GET` and `PATCH`; `Accept-Patch: application/json-patch+json`; JSON Patch supported; `ETag` on `GET`/`HEAD`; `405` for unsupported `PUT`; linkset deleted with its resource | S4 |
+| 8.2 | `201` + `Location`; `up`, `linkset` (+ `type`) links; server metadata not overridable by client links; creating a container needs the `lws#Container` type link; missing container → *Target Not Found*, `404`, for whoever may create there (#263, R2), one container level per create | S2, S4 |
+| 8.3 | Range requests; `ETag`; `Link` for `linkset`, `up` and `type`; `HEAD` supported | S2 |
+| 8.4 | PUT/PATCH change content only, unless `Prefer: set-linkset` (then honoured or `501`/ignored); JSON Patch supported; `412` on a failed precondition | S2, S4 |
+| 8.5 | Atomic removal from the parent; non-empty container without recursion → `409`; `204`; `403` vs `401` | S2, A1 |
+| 8 (Moving Resources) | A storage that lets clients move resources describes `MoveResource` (`appliesTo`, `preservesIdentifier`); one that does not refuses a change of `up`. The destination is an existing container; no cycles; atomic; delete on the resource (recursively for a container) and create in the destination authorized first; content and user metadata kept; `200` with the linkset and `Content-Location` when the identifier changes; one `Move` with `origin` and `target` | R1, [§5.8](#58-moving-resources) |
+| 9.x | `NotificationService`, data model, authorization at subscription and at delivery (if advertised) | S6 |
+| 10.x | Services advertised; `Location` on `POST`; JSON-LD serialization; actions and constraints supported (if advertised) | A4 |
+| 11.1 | Description serializable as `application/cid`; containers support JSON-LD in the LWS profile, naming the profile in `Content-Type` (`application/lws+json` before 23 November 2026, R3); an RDF media type with the LWS profile is chosen only if the server produces the profile in it, and then names it (`lws+json`/`ld+json`/`json` equivalence before 19 October 2026); pagination `first`, `next`, `200` | S1, S3 |
