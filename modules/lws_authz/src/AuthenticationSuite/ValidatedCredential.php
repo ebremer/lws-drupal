@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\lws_authz\AuthenticationSuite;
 
 /**
- * What a valid authentication credential establishes (LWS Core §4.1).
+ * What a valid authentication credential establishes (LWS OAuth Profile §4.1).
  */
 final class ValidatedCredential {
 

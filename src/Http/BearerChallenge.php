@@ -32,12 +32,12 @@ final class BearerChallenge {
    *
    * A conforming challenge carries "resource_metadata" (RFC 9728 §5.1), the
    * URL of the protected resource metadata of the URL the client requested,
-   * which names the authorization server (LWS Core, Authorization Server
-   * Discovery). While the outcome asks for it, "as_uri" and "realm" follow:
-   * the drafts before 19 October 2026 required them instead, clients written
-   * against those drafts still look for them, and the current ones let a
-   * challenge carry other parameters. A rejected token adds its "error" and
-   * "error_description" (RFC 6750 §3.1).
+   * which names the authorization server (LWS OAuth Profile, Authorization
+   * Server Discovery). While the outcome asks for it, "as_uri" and "realm"
+   * follow: the drafts before 19 October 2026 required them instead, clients
+   * written against those drafts still look for them, and the current ones
+   * let a challenge carry other parameters. A rejected token adds its "error"
+   * and "error_description" (RFC 6750 §3.1).
    *
    * @param string $resourceMetadata
    *   The URL of the protected resource metadata of the requested URL.

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\lws\Access;
 
 /**
- * An operation on a resource, as the access profile names them (§11.3.2).
+ * An operation on a resource, as the access profile names them (§10.3.2).
  *
  * Control, which covers managing access grants, is not one of the profile's
  * actions: only storage controllers have it.

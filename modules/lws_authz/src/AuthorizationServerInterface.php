@@ -40,7 +40,7 @@ interface AuthorizationServerInterface {
    * The JSON Web Key Set of its signing keys, as JSON; NULL to discover them.
    *
    * Without it, the keys are fetched from the "jwks_uri" of the server's
-   * metadata at /.well-known/lws-configuration (LWS Core §5.2.2).
+   * metadata at /.well-known/lws-configuration (LWS OAuth Profile §5.2.4).
    */
   public function getJwks(): ?string;
 

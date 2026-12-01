@@ -25,7 +25,7 @@ use Psr\Http\Message\RequestInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests this site's authorization server (LWS Core §5.2.2, §5.2.3).
+ * Tests this site's authorization server (LWS OAuth Profile §5.2.4, §5.2.5).
  *
  * Its metadata and keys, token exchange with self-signed controlled
  * identifier credentials (lws10-authn-ssi-cid) for did:key, did:web and HTTPS

@@ -12,7 +12,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\lws_notify\LwsSubscriptionStorageSchema;
 
 /**
- * A subscription to changes in a storage (LWS Core §10.3).
+ * A subscription to changes in a storage (LWS Core §9.3).
  *
  * Its topics are the resource URIs it was made for, and its agent and client
  * those of the token it was made with: each notification is authorized for

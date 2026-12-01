@@ -29,7 +29,7 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
    * Tests the service and the webhook key in the storage description.
    */
   public function testDescription(): void {
-    $description = $this->json($this->send('GET', '/lws/alice/', ['Accept' => 'application/lws+cid']));
+    $description = $this->json($this->send('GET', '/lws/alice/', ['Accept' => 'application/cid']));
     $this->assertContains([
       'type' => 'NotificationService',
       'serviceEndpoint' => self::STORAGE . 'notifications/',
@@ -48,7 +48,7 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
 
     // After a rotation, the new key signs and the old one stays published.
     $new = $this->container->get('lws_notify.signing_keys')->rotate();
-    $description = $this->json($this->send('GET', '/lws/alice/', ['Accept' => 'application/lws+cid']));
+    $description = $this->json($this->send('GET', '/lws/alice/', ['Accept' => 'application/cid']));
     $this->assertSame([self::STORAGE . '#' . $new, self::STORAGE . '#' . $kid], $description['authentication']);
   }
 
@@ -58,7 +58,7 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
   public function testSubscribe(): void {
     $response = $this->subscribe(self::ALICE, ['root/notes/', 'root/notes/a.txt', 'root/notes/']);
     $this->assertSame(201, $response->getStatusCode(), (string) $response->getContent());
-    $this->assertSame('application/lws+json', $response->headers->get('Content-Type'));
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1"', $response->headers->get('Content-Type'));
     $uri = (string) $response->headers->get('Location');
     $this->assertMatchesRegularExpression('#^' . preg_quote(self::STORAGE, '#') . 'notifications/[0-9a-f-]{36}$#', $uri);
     $body = $this->json($response);
@@ -89,9 +89,9 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
     // The listing is an LWS container of the agent's subscriptions.
     $listing = $this->as(self::ALICE, 'GET', '/lws/alice/notifications/');
     $this->assertSame(200, $listing->getStatusCode());
-    $this->assertSame('application/lws+json', $listing->headers->get('Content-Type'));
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1"', $listing->headers->get('Content-Type'));
     $this->assertSame('GET, HEAD, POST, OPTIONS', $listing->headers->get('Allow'));
-    $this->assertSame('application/lws+json', $listing->headers->get('Accept-Post'));
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1", application/lws+json', $listing->headers->get('Accept-Post'));
     $this->assertStringContainsString('<https://www.w3.org/ns/lws#Container>; rel="type"', implode(', ', $listing->headers->all('Link')));
     $container = $this->json($listing);
     $this->assertSame(self::STORAGE . 'notifications/', $container['id']);
@@ -287,7 +287,10 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
   }
 
   /**
-   * Tests the LWS profile: the listing is in it, a subscription is not.
+   * Tests the LWS profile: the listing and a subscription are in it.
+   *
+   * Both name it in their Content-Type, asked for or not (LWS Core,
+   * Subscription Response, since the draft of 23 November 2026).
    */
   public function testProfile(): void {
     $profile = 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"';
@@ -298,9 +301,24 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
 
     $uri = (string) $this->subscribe(self::ALICE, ['root/'])->headers->get('Location');
     $path = (string) parse_url($uri, PHP_URL_PATH);
-    $this->assertSame(406, $this->as(self::ALICE, 'GET', $path, ['Accept' => $profile])->getStatusCode());
-    $read = $this->as(self::ALICE, 'GET', $path, ['Accept' => $profile . ', application/ld+json;q=0.5']);
-    $this->assertSame('application/ld+json', $read->headers->get('Content-Type'));
+    // A subscription request without an Accept header is answered in the
+    // profile too (an empty header, as Request::create() always sets one).
+    $request = [
+      '@context' => ['https://www.w3.org/ns/lws/v1'],
+      'type' => 'WebhookSubscription',
+      'topic' => [self::STORAGE . 'root/'],
+      'inbox' => self::INBOX,
+    ];
+    $created = $this->as(self::ALICE, 'POST', '/lws/alice/notifications/', ['Content-Type' => $profile, 'Accept' => ''], json_encode($request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    $this->assertSame(201, $created->getStatusCode());
+    $this->assertSame($profile, $created->headers->get('Content-Type'));
+    foreach ([$profile, 'application/ld+json', '*/*'] as $accept) {
+      $read = $this->as(self::ALICE, 'GET', $path, ['Accept' => $accept]);
+      $this->assertSame(200, $read->getStatusCode(), $accept);
+      $this->assertSame($profile, $read->headers->get('Content-Type'), $accept);
+    }
+    $this->assertSame('application/lws+json', $this->as(self::ALICE, 'GET', $path, ['Accept' => 'application/lws+json'])->headers->get('Content-Type'));
+    $this->assertSame(406, $this->as(self::ALICE, 'GET', $path, ['Accept' => 'application/ld+json; profile="https://example.org/other"'])->getStatusCode());
   }
 
 }

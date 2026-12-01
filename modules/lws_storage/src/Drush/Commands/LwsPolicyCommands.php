@@ -50,7 +50,7 @@ final class LwsPolicyCommands extends DrushCommands {
   #[CLI\Option(name: 'target-type', description: 'StorageResource (the default), Container or DataResource.')]
   #[CLI\Option(name: 'until', description: 'An xsd:dateTime with a time zone, after which it permits nothing.')]
   #[CLI\Option(name: 'client', description: 'The client_id of the only client it permits.')]
-  #[CLI\Option(name: 'json', description: 'A file with an AccessPolicy object (LWS Core §11.3), instead of the other options.')]
+  #[CLI\Option(name: 'json', description: 'A file with an AccessPolicy object (LWS Core §10.3), instead of the other options.')]
   #[CLI\Usage(name: 'drush lws:policy:add alice public --target=https://storage.example/lws/alice/root/public/', description: 'Lets everyone read the container public/ of alice and everything in it.')]
   #[CLI\Usage(name: 'drush lws:policy:add alice https://id.example/bob --action=read --action=create --until=2026-12-31T23:59:59Z', description: 'Lets bob read and create in alice until the end of 2026.')]
   public function addPolicy(

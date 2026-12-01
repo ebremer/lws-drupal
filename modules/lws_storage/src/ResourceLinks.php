@@ -73,14 +73,15 @@ final class ResourceLinks {
   }
 
   /**
-   * How a container listing describes a resource (LWS Core §8.1).
+   * How a container listing describes a resource (LWS Core §7.1).
    *
    * Type searches describe the resources they find the same way
    * (lws10-index).
    *
    * @return array<string, mixed>
    *   Its type, as "Container" or "DataResource" and the types clients
-   *   declared, its URI, and for a data resource its format and size; and
+   *   declared, its URI, and for a data resource its representations: the
+   *   one it is stored in, with its format and size (LWS Core, #277); and
    *   when it last changed.
    */
   public function describe(LwsStorageInterface $storage, LwsResourceInterface $resource): array {
@@ -91,15 +92,14 @@ final class ResourceLinks {
       'id' => $this->uri($storage, $resource),
     ];
     if (!$resource->isContainer()) {
-      $description['format'] = $resource->getMediaType();
-      $description['size'] = $resource->getSize();
+      $description['representations'] = [['format' => $resource->getMediaType(), 'size' => $resource->getSize()]];
     }
     $description['modified'] = gmdate('Y-m-d\TH:i:s\Z', $resource->getChangedTime());
     return $description;
   }
 
   /**
-   * The server-managed links of a resource (LWS Core §8.1, §9.1).
+   * The server-managed links of a resource (LWS Core §7.1, §8.1).
    *
    * @return list<string>
    *   Link header values: the storage, the LWS class and the types clients

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\lws_storage\Linkset;
 
 /**
- * What a write of a linkset asks for (LWS Core §9.1, Moving Resources).
+ * What a write of a linkset asks for (LWS Core §8.1, Moving Resources).
  *
  * The links clients manage, and the container the resource is to be in: a
  * client moves a resource by changing the "up" link of its linkset.

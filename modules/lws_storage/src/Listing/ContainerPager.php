@@ -16,7 +16,7 @@ use Drupal\lws_storage\ResourceLinks;
 use Drupal\lws_storage\ResourceRepository;
 
 /**
- * Pages through container listings (LWS Core §8.1, DESIGN.md §5.6).
+ * Pages through container listings (LWS Core §7.1, DESIGN.md §5.6).
  *
  * Members are listed in name order, and a page starts after the last name of
  * the one before, so pages stay consistent while members come and go. When
@@ -145,7 +145,7 @@ final class ContainerPager {
    * does not reveal. totalItems counts the visible members among the first
    * SCAN_LIMIT, which is exact for most containers and never more than the
    * truth: an estimate would tell how many members the agent cannot see.
-   * LWS Core §8.1 lets the count be approximate.
+   * LWS Core §7.1 lets the count be approximate.
    *
    * Names are compared by the database, as when the members are ordered.
    */

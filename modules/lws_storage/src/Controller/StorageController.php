@@ -6,6 +6,7 @@ namespace Drupal\lws_storage\Controller;
 
 use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
+use Drupal\lws\Http\EarlierMediaType;
 use Drupal\lws\Http\LwsHttpException;
 use Drupal\lws\Http\LwsResponse;
 use Drupal\lws\Http\MediaTypeNegotiator;
@@ -25,9 +26,13 @@ final class StorageController implements ContainerInjectionInterface {
   use AutowireTrait;
 
   /**
-   * The media types of a storage description, preferred first (§6.1.2).
+   * The media types of a storage description, preferred first (§5.1.2).
+   *
+   * A controlled identifier document is application/cid (CID 1.0); a client
+   * of the drafts before 23 November 2026 that asks for application/lws+cid
+   * gets it under that name.
    */
-  private const MEDIA_TYPES = [MediaType::LWS_CID, MediaType::LD_JSON, MediaType::JSON];
+  private const MEDIA_TYPES = [MediaType::CID, EarlierMediaType::LWS_CID, MediaType::LD_JSON, MediaType::JSON];
 
   public function __construct(
     private readonly StorageDescriptionBuilder $descriptions,

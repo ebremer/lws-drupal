@@ -63,7 +63,7 @@ final class StorageHttpTest extends LwsStorageKernelTestBase {
   public function testStorageDescription(): void {
     $response = $this->send('GET', '/lws/alice/');
     $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame('application/lws+cid', $response->headers->get('Content-Type'));
+    $this->assertSame('application/cid', $response->headers->get('Content-Type'));
     $this->assertSame('Accept', $response->headers->get('Vary'));
     $this->assertContains('<' . self::STORAGE . '>; rel="https://www.w3.org/ns/lws#storage"', $response->headers->all('link'));
     $this->assertNotEmpty($response->getEtag());
@@ -82,7 +82,9 @@ final class StorageHttpTest extends LwsStorageKernelTestBase {
     $types = [
       'application/ld+json' => 'application/ld+json',
       'application/json' => 'application/json',
-      '*/*' => 'application/lws+cid',
+      '*/*' => 'application/cid',
+      'application/cid, application/lws+cid;q=0.9, application/ld+json;q=0.8, application/json;q=0.7' => 'application/cid',
+      // A client of the drafts before 23 November 2026.
       'application/lws+cid, application/ld+json;q=0.9, application/json;q=0.8' => 'application/lws+cid',
     ];
     $etags = [];
@@ -92,7 +94,7 @@ final class StorageHttpTest extends LwsStorageKernelTestBase {
       $etags[$type] = $response->getEtag();
     }
     // Each representation has its own entity tag.
-    $this->assertCount(3, array_unique($etags));
+    $this->assertCount(4, array_unique($etags));
     $this->assertProblem($this->send('GET', '/lws/alice/', ['Accept' => 'text/turtle']), 406, self::STORAGE);
   }
 
@@ -109,12 +111,41 @@ final class StorageHttpTest extends LwsStorageKernelTestBase {
   }
 
   /**
+   * Tests that a data resource member lists its representation.
+   *
+   * The one it is stored in, with its format and size, in place of a format
+   * and size of its own (LWS Core, Contained Resource Description; #277).
+   */
+  public function testMemberRepresentations(): void {
+    $storage = $this->loadStorage('alice');
+    $body = fopen('php://memory', 'w+b');
+    $this->assertIsResource($body);
+    fwrite($body, 'hello');
+    rewind($body);
+    $this->storages->createResource($this->resources->root($storage), 'note.txt', FALSE, $body, 'text/plain');
+
+    $response = $this->send('GET', '/lws/alice/root/');
+    $items = array_column($this->json($response)['items'], NULL, 'id');
+    $item = $items[self::STORAGE . 'root/note.txt'];
+    $this->assertSame([['format' => 'text/plain', 'size' => 5]], $item['representations']);
+    $this->assertArrayNotHasKey('format', $item);
+    $this->assertArrayNotHasKey('size', $item);
+
+    // The client library reads it as such.
+    $page = ContainerPage::parse($this->json($response), $this->metadata(self::STORAGE . 'root/', $response));
+    $note = array_values(array_filter($page->items, static fn ($member) => $member->id === self::STORAGE . 'root/note.txt'))[0];
+    $this->assertSame('text/plain', $note->format);
+    $this->assertSame(5, $note->size);
+    $this->assertCount(1, $note->representations);
+  }
+
+  /**
    * Tests the empty root container.
    */
   public function testRootContainer(): void {
     $response = $this->send('GET', '/lws/alice/root/');
     $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame('application/lws+json', $response->headers->get('Content-Type'));
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1"', $response->headers->get('Content-Type'));
     $this->assertSame('"c1"', $response->getEtag());
     $this->assertNotNull($response->getLastModified());
 
@@ -155,8 +186,13 @@ final class StorageHttpTest extends LwsStorageKernelTestBase {
    * Tests content negotiation of containers.
    */
   public function testContainerNegotiation(): void {
-    foreach (['application/lws+json', 'application/ld+json', 'application/json'] as $type) {
-      $response = $this->send('GET', '/lws/alice/root/', ['Accept' => $type]);
+    $types = [
+      'application/ld+json' => 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"',
+      'application/lws+json' => 'application/lws+json',
+      'application/json' => 'application/json',
+    ];
+    foreach ($types as $accept => $type) {
+      $response = $this->send('GET', '/lws/alice/root/', ['Accept' => $accept]);
       $this->assertSame($type, $response->headers->get('Content-Type'));
       // What a listing holds depends on the token too.
       $this->assertSame('Accept, Authorization', $response->headers->get('Vary'));

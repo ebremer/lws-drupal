@@ -25,9 +25,10 @@ use Psr\Log\LoggerInterface;
 /**
  * OAuth 2.0 Token Exchange at this site's authorization server.
  *
- * LWS Core §5.2.3, RFC 8693. A client presents an authentication credential
- * as the subject token, and a storage as the resource, and receives an RFC
- * 9068 access token for that storage. The steps, stopping at the first error:
+ * LWS OAuth Profile §5.2.5, RFC 8693. A client presents an authentication
+ * credential as the subject token, and a storage as the resource, and
+ * receives an RFC 9068 access token for that storage. The steps, stopping at
+ * the first error:
  *
  * 1. the grant type is token exchange (else unsupported_grant_type);
  * 2. resource, subject_token and subject_token_type are present;

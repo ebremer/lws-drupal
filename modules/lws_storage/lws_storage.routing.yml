@@ -13,7 +13,7 @@ lws_storage.description:
   methods: [GET, HEAD]
   requirements:
     # The storage description is public: clients read it to find the storage
-    # root and the services before they have a token (LWS Core §6.1).
+    # root and the services before they have a token (LWS Core §5.1).
     _lws_access: 'public'
   options:
     _lws: TRUE

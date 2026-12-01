@@ -8,7 +8,7 @@ use Drupal\Component\Plugin\Attribute\Plugin;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
- * Defines an LWS authentication suite (LWS Core §4).
+ * Defines an LWS authentication suite (LWS OAuth Profile §4).
  *
  * A suite validates one type of authentication credential, which a client
  * presents at the token endpoint as the subject token.
@@ -25,7 +25,7 @@ final class LwsAuthenticationSuite extends Plugin {
    *   The suite's name.
    * @param string $token_type
    *   The token type URI that identifies its credentials, as the
-   *   "subject_token_type" of a token request (LWS Core §4.3).
+   *   "subject_token_type" of a token request (LWS OAuth Profile §4.3).
    * @param list<string> $subject_identifier_types
    *   The subject identifier types it accepts, as the authorization server
    *   metadata lists them: a scheme such as "https", or "did:" followed by a

@@ -29,7 +29,7 @@ final class TypeIndexTest extends IndexKernelTestBase {
     $page = $this->json($response);
     $this->assertSame('https://www.w3.org/ns/lws/v1', $page['@context']);
     $this->assertSame(5, $page['totalItems']);
-    $this->assertSame('application/lws+json', $response->headers->get('Content-Type'));
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1"', $response->headers->get('Content-Type'));
     $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
     $this->assertSame(self::STORAGE . 'types/index', $this->link($response, 'first'));
     $this->assertNull($this->link($response, 'next'));
@@ -91,20 +91,22 @@ final class TypeIndexTest extends IndexKernelTestBase {
   }
 
   /**
-   * Tests that the answers never claim the LWS profile.
+   * Tests that the answers are JSON-LD in the LWS profile (lws10-index).
    *
-   * Neither the type index nor a page of search results is a container, so
-   * neither is in the profile, and JSON-LD asked for in it is not offered.
+   * The Content-Type names the profile; a client of the drafts before
+   * 23 November 2026 that asks for application/lws+json gets that.
    */
-  public function testNoProfile(): void {
+  public function testProfile(): void {
     $this->create('root/', 'one', ['Person']);
     $profile = 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"';
-    $this->assertSame(406, $this->as(self::ALICE, 'GET', self::INDEX, ['Accept' => $profile])->getStatusCode());
-    $response = $this->as(self::ALICE, 'GET', self::INDEX, ['Accept' => $profile . ', application/ld+json;q=0.5']);
-    $this->assertSame('application/ld+json', $response->headers->get('Content-Type'));
-    $this->assertSame(406, $this->search(self::ALICE, ['type' => [self::T . 'Person']], ['Accept' => $profile])->getStatusCode());
-    $response = $this->search(self::ALICE, ['type' => [self::T . 'Person']], ['Accept' => $profile . ', application/lws+json;q=0.5']);
-    $this->assertSame('application/lws+json', $response->headers->get('Content-Type'));
+    foreach ([$profile, 'application/ld+json', '*/*', '', $profile . ', application/lws+json;q=0.9'] as $accept) {
+      $this->assertSame($profile, $this->as(self::ALICE, 'GET', self::INDEX, ['Accept' => $accept])->headers->get('Content-Type'), $accept);
+      $this->assertSame($profile, $this->search(self::ALICE, ['type' => [self::T . 'Person']], ['Accept' => $accept])->headers->get('Content-Type'), $accept);
+    }
+    $this->assertSame('application/lws+json', $this->as(self::ALICE, 'GET', self::INDEX, ['Accept' => 'application/lws+json'])->headers->get('Content-Type'));
+    $this->assertSame('application/lws+json', $this->search(self::ALICE, ['type' => [self::T . 'Person']], ['Accept' => 'application/lws+json'])->headers->get('Content-Type'));
+    // A profile the server does not produce selects nothing.
+    $this->assertSame(406, $this->as(self::ALICE, 'GET', self::INDEX, ['Accept' => 'application/ld+json; profile="https://example.org/other"'])->getStatusCode());
   }
 
 }

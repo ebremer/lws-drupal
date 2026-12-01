@@ -34,7 +34,7 @@ final class TypeSearchTest extends IndexKernelTestBase {
 
     $response = $this->search(self::ALICE, ['type' => [self::T . 'Person']]);
     $this->assertSame([$one, $folder], $this->found($response));
-    $this->assertSame('application/lws+json', $response->headers->get('Content-Type'));
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1"', $response->headers->get('Content-Type'));
     $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
     $this->assertSame(['Accept', 'Authorization'], array_map('trim', explode(',', (string) $response->headers->get('Vary'))));
     $this->assertFalse($response->headers->has('Content-Location'));
@@ -46,11 +46,11 @@ final class TypeSearchTest extends IndexKernelTestBase {
     $this->assertIsArray($page['items']);
     $this->assertSame(['DataResource', self::T . 'Person', self::T . 'Agent'], $page['items'][0]['type']);
     $this->assertSame(self::STORAGE . $one, $page['items'][0]['id']);
-    $this->assertSame('text/plain', $page['items'][0]['format']);
-    $this->assertSame(7, $page['items'][0]['size']);
+    $this->assertSame([['format' => 'text/plain', 'size' => 7]], $page['items'][0]['representations']);
+    $this->assertArrayNotHasKey('format', $page['items'][0]);
     $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/', $page['items'][0]['modified']);
     $this->assertSame(['Container', self::T . 'Person'], $page['items'][1]['type']);
-    $this->assertArrayNotHasKey('format', $page['items'][1]);
+    $this->assertArrayNotHasKey('representations', $page['items'][1]);
     $first = $this->link($response, 'first');
     $this->assertNotNull($first);
     $this->assertStringStartsWith(self::STORAGE . 'types/search?page=', $first);

@@ -12,7 +12,7 @@ use Ebremer\Lws\Auth\Jwt;
 use Psr\Log\LoggerInterface;
 
 /**
- * Validates access tokens presented to a storage (LWS Core §5.2.4.2).
+ * Validates access tokens presented to a storage (LWS OAuth Profile §5.2.6.2).
  *
  * An access token is an RFC 9068 JWT. It is accepted only if:
  *
@@ -24,11 +24,11 @@ use Psr\Log\LoggerInterface;
  *   the storage URI, with or without its trailing slash. The drafts before
  *   19 October 2026 wanted the storage URI alone; other values are now the
  *   authorization server's choice, though they let each audience replay the
- *   token to the others (Security Considerations, Audience Binding);
+ *   token to the others (LWS OAuth Profile, Token Security);
  * - it is not expired, not before its "nbf", and not issued in the future,
  *   within the configured clock skew;
- * - it has the claims §5.2.3.2 requires: "sub" and "client_id" as URIs, and
- *   "jti".
+ * - it has the claims LWS OAuth Profile §5.2.5.2 requires: "sub" and
+ *   "client_id" as URIs, and "jti".
  */
 final class AccessTokenValidator {
 

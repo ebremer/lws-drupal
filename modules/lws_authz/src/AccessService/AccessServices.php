@@ -10,7 +10,7 @@ use Ebremer\Lws\ServiceType;
 use Ebremer\Lws\Vocabulary;
 
 /**
- * Advertises a storage's access request and grant services (LWS Core §11.1).
+ * Advertises a storage's access request and grant services (LWS Core §10.1).
  */
 final class AccessServices implements StorageServiceInterface {
 

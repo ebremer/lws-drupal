@@ -16,7 +16,7 @@ use Ebremer\Lws\Json\Json;
 use Ebremer\Lws\SubscriptionType;
 
 /**
- * Reads subscription requests (LWS Core §10.3.1, lws10-notifications-webhook).
+ * Reads subscription requests (LWS Core §9.3.1, lws10-notifications-webhook).
  *
  * A request needs a "type" the service offers (WebhookSubscription), a
  * "topic" of resource URIs in the storage, and an http(s) "inbox"; it may ask

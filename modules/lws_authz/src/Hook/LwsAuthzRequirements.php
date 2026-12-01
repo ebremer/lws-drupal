@@ -80,7 +80,7 @@ final class LwsAuthzRequirements {
   /**
    * The entry for the metadata of this site's authorization server.
    *
-   * Clients find the token endpoint through it (LWS Core §5.2.2), at
+   * Clients find the token endpoint through it (LWS OAuth Profile §5.2.4), at
    * /.well-known/lws-configuration on the issuer's host followed by the
    * issuer's path (RFC 8414 §3.1), which a proxy or the web server may not
    * pass on to Drupal. The status report asks for it as a client would.

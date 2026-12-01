@@ -166,7 +166,7 @@ final class LwsTarget {
       },
       LwsArea::Meta => ['GET', 'HEAD', 'PUT', 'PATCH', 'OPTIONS'],
       // The services are containers whose entries are created by POST, and
-      // cancelled or revoked by DELETE (LWS Core §11.5).
+      // cancelled or revoked by DELETE (LWS Core §10.5).
       // So is the notification service: its entries are subscriptions, and
       // DELETE cancels one (lws10-notifications-webhook).
       LwsArea::Access, LwsArea::Notifications => $this->recordId === NULL

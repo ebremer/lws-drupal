@@ -18,7 +18,7 @@ use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 
 /**
- * Linkset documents of resources (LWS Core §9.1, RFC 9264).
+ * Linkset documents of resources (LWS Core §8.1, RFC 9264).
  *
  * A resource's linkset holds the server-managed relations, which the server
  * derives (up, and the LWS class among the types), and the relations its
@@ -112,7 +112,7 @@ final class Linksets {
   }
 
   /**
-   * User metadata from the Link headers of a write (§9.2).
+   * User metadata from the Link headers of a write (§8.2).
    *
    * Server-managed relations, LWS classes and links about another context
    * (with an anchor) are ignored, as clients may not set them.
@@ -222,7 +222,7 @@ final class Linksets {
   /**
    * The container a linkset document asks its resource to be in.
    *
-   * Every resource but the storage root is in one container (LWS Core §7.3),
+   * Every resource but the storage root is in one container (LWS Core §6.3),
    * so the "up" link of any other has one target, and the root's none.
    *
    * @param \Drupal\lws_storage\Entity\LwsResourceInterface $resource

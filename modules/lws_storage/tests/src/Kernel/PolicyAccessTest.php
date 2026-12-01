@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests access policies at the storage (LWS Core §7.5, §11.3, DESIGN.md §6.5).
+ * Tests access policies at the storage (LWS Core §6.5, §10.3, DESIGN.md §6.5).
  *
  * Alice controls the storage. Bob and the public get what policies give them,
  * which shows in what they read, what they may write, and what listings of
@@ -352,7 +352,7 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests a create in a container that does not exist (LWS Core §9.2, §9.7).
+   * Tests a create in a container that does not exist (LWS Core §8.2, §8.7).
    *
    * The drafts of 9 November 2026 (w3c/lws-protocol #263) give it the Target
    * Not Found outcome, 404, and say a create adds one resource to one

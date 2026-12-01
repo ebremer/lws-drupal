@@ -93,7 +93,7 @@ final class DeliveryTest extends NotifyKernelTestBase {
     $this->assertCount(1, $this->deliveries());
     $delivery = $this->deliveries()[0];
     $this->assertSame(self::INBOX, $delivery['url']);
-    $this->assertSame('application/lws+json', $delivery['headers']['content-type']);
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1"', $delivery['headers']['content-type']);
     $notification = json_decode($delivery['body'], TRUE, 512, JSON_THROW_ON_ERROR);
     $this->assertSame(['https://www.w3.org/ns/lws/v1', 'https://www.w3.org/ns/activitystreams'], $notification['@context']);
     $this->assertSame('Notification', $notification['type']);
@@ -174,7 +174,7 @@ final class DeliveryTest extends NotifyKernelTestBase {
   }
 
   /**
-   * Tests what a subscription covers (LWS Core §10.3.2).
+   * Tests what a subscription covers (LWS Core §9.3.2).
    */
   public function testScope(): void {
     $a = $this->createData('root/notes/', 'a.txt');
@@ -362,13 +362,13 @@ final class DeliveryTest extends NotifyKernelTestBase {
     $this->createData('root/notes/', 'a.txt');
     $this->assertCount(1, $this->deliveries());
     $this->assertArrayNotHasKey('signature', $this->deliveries()[0]['headers']);
-    $description = $this->json($this->send('GET', '/lws/alice/', ['Accept' => 'application/lws+cid']));
+    $description = $this->json($this->send('GET', '/lws/alice/', ['Accept' => 'application/cid']));
     $this->assertArrayNotHasKey('verificationMethod', $description);
     $this->assertStringContainsString('Sending a notification unsigned', implode("\n", $this->logged));
   }
 
   /**
-   * Tests notifications of access grants and requests (LWS Core §11.6).
+   * Tests notifications of access grants and requests (LWS Core §10.6).
    */
   public function testAccessRecords(): void {
     $grant = [
@@ -385,7 +385,7 @@ final class DeliveryTest extends NotifyKernelTestBase {
         ],
       ],
     ];
-    $response = $this->as(self::ALICE, 'POST', '/lws/alice/access/grants/', ['Content-Type' => 'application/lws+json'], json_encode($grant, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    $response = $this->as(self::ALICE, 'POST', '/lws/alice/access/grants/', ['Content-Type' => 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"'], json_encode($grant, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     $this->assertSame(201, $response->getStatusCode(), (string) $response->getContent());
     $uri = (string) $response->headers->get('Location');
     $deliveries = $this->deliveriesTo('https://inbox.example/bob');
@@ -404,7 +404,7 @@ final class DeliveryTest extends NotifyKernelTestBase {
     // Approving a request tells its inbox of the grant, and that the request
     // is settled, in one notification.
     $request = ['type' => ['AccessRequest'], 'inbox' => 'https://inbox.example/request'] + $grant;
-    $response = $this->as(self::BOB, 'POST', '/lws/alice/access/requests/', ['Content-Type' => 'application/lws+json'], json_encode($request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    $response = $this->as(self::BOB, 'POST', '/lws/alice/access/requests/', ['Content-Type' => 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"'], json_encode($request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     $this->assertSame(201, $response->getStatusCode(), (string) $response->getContent());
     $this->assertSame(['Create'], $this->activities($this->deliveriesTo('https://inbox.example/request')[0])[0]['type']);
     $storage = $this->container->get('lws_storage.storage_registry')->get('alice');

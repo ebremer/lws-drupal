@@ -10,12 +10,13 @@ use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\lws\Access\AccessDecisionInterface;
 use Drupal\lws\Access\Action;
 use Drupal\lws\Agent\Authentication;
+use Drupal\lws\Http\EarlierMediaType;
 use Drupal\lws\Http\LwsHttpException;
 use Drupal\lws\Http\LwsResponse;
 use Drupal\lws\Http\MediaTypeNegotiator;
 use Drupal\lws\Http\Preconditions;
-use Drupal\lws\Routing\LwsTarget;
 use Drupal\lws\Http\RequestBody;
+use Drupal\lws\Routing\LwsTarget;
 use Drupal\lws_storage\Access\LwsAccessCheck;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
 use Drupal\lws_storage\Entity\LwsStorageInterface;
@@ -41,7 +42,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Serves containers and data resources (LWS Core §9).
+ * Serves containers and data resources (LWS Core §8).
  */
 final class ResourceController implements ContainerInjectionInterface {
 
@@ -50,17 +51,19 @@ final class ResourceController implements ContainerInjectionInterface {
   /**
    * The media types a container representation is offered in.
    *
-   * The body is the same in each: application/lws+json, which LWS Core
-   * requires (Content Negotiation), read as JSON-LD or as plain JSON. Turtle
-   * and the other RDF media types are not offered (DESIGN.md §12).
+   * The body is the same in each: JSON-LD in the LWS profile, which LWS Core
+   * requires (LWS Media Type), and which a client of the drafts before
+   * 23 November 2026 asks for as application/lws+json, or one reading plain
+   * JSON as application/json; either is chosen only when the client prefers
+   * it. Turtle and the other RDF media types are not offered (DESIGN.md §12).
    */
-  private const CONTAINER_MEDIA_TYPES = [MediaType::LWS_JSON, MediaType::LD_JSON, MediaType::JSON];
+  private const CONTAINER_MEDIA_TYPES = [MediaType::LD_JSON, EarlierMediaType::LWS_JSON, MediaType::JSON];
 
   /**
    * The profiles a container representation is produced in, by media type.
    *
-   * Its JSON-LD is the lws+json document, so it is in the LWS profile (LWS
-   * Core, LWS Profile), and in no other.
+   * Its JSON-LD is in the LWS profile (LWS Core, LWS Profile), and in no
+   * other; the Content-Type names the profile.
    */
   private const CONTAINER_PROFILES = [MediaType::LD_JSON => [Vocabulary::LWS_PROFILE]];
 
@@ -104,7 +107,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Creates a resource in a container (§9.2).
+   * Creates a resource in a container (§8.2).
    *
    * A Link to the Container class with rel="type" asks for a container, and
    * the body is ignored; otherwise the body becomes a data resource.
@@ -121,7 +124,7 @@ final class ResourceController implements ContainerInjectionInterface {
       $container ? NULL : $this->body($request),
       $mediaType,
       Authentication::fromRequest($request)->agent,
-      // Other links become the resource's initial metadata (§9.2).
+      // Other links become the resource's initial metadata (§8.2).
       $this->linksets->fromLinkHeaders($links),
     );
     $this->log('Created', $lws_storage, $resource, $request);
@@ -131,7 +134,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Replaces the content of a data resource (§9.4).
+   * Replaces the content of a data resource (§8.4).
    *
    * There is no create-by-PUT: a missing resource is a 404.
    */
@@ -151,7 +154,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Patches a JSON data resource with a JSON Patch (§9.4, RFC 6902).
+   * Patches a JSON data resource with a JSON Patch (§8.4, RFC 6902).
    *
    * The patch applies to the content as it is once the resource is locked,
    * all or nothing: a failed "test" or a missing location is a 409.
@@ -191,7 +194,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Deletes a resource (§9.5).
+   * Deletes a resource (§8.5).
    *
    * A container that is not empty needs "Depth: infinity", and then the
    * agent must be allowed to delete every member.
@@ -239,7 +242,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Serves one page of a container representation (§8.1, §12.1.2).
+   * Serves one page of a container representation (§7.1, §11.1.3).
    *
    * Every listing is presented as paginated: it links its first page, which
    * is the container's own URI, and the next, previous and last pages where
@@ -306,7 +309,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Serves a data resource's content, with byte ranges (§9.3, RFC 9110 §14).
+   * Serves a data resource's content, with byte ranges (§8.3, RFC 9110 §14).
    */
   private function data(LwsStorageInterface $storage, LwsResourceInterface $resource, Request $request, string $allow): Response {
     $uri = $resource->getContentFile()?->getFileUri();

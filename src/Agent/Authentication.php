@@ -14,8 +14,8 @@ use Symfony\Component\HttpFoundation\Request;
  * LwsExceptionSubscriber turns a refusal into a 401 from what is recorded
  * here: the storage the request addresses, which the 401 links to and which
  * a client asks a token for, and whether the storage has an authorization
- * server whose protected resource metadata the challenge can name (LWS Core,
- * Authorization Server Discovery).
+ * server whose protected resource metadata the challenge can name (LWS OAuth
+ * Profile, Authorization Server Discovery).
  */
 final class Authentication {
 

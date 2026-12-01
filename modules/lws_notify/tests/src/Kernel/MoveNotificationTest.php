@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests the notifications of moves (LWS Core §10.2.3, Moving Resources).
+ * Tests the notifications of moves (LWS Core §9.2.3, Moving Resources).
  *
  * The storage holds source/ and destination/, and source/ a.txt, which Alice
  * moves to destination/.

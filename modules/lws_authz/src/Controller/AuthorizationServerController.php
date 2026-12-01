@@ -17,8 +17,8 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * The endpoints of this site's authorization server.
  *
- * Its metadata (RFC 8414, LWS Core §5.2.2), its key set, and its token
- * endpoint (RFC 8693, LWS Core §5.2.3). Clients are public: none
+ * Its metadata (RFC 8414, LWS OAuth Profile §5.2.4), its key set, and its token
+ * endpoint (RFC 8693, LWS OAuth Profile §5.2.5). Clients are public: none
  * authenticates, the credential identifies it.
  */
 final class AuthorizationServerController implements ContainerInjectionInterface {

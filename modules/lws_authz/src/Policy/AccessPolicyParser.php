@@ -13,7 +13,7 @@ use Ebremer\Lws\ResourceType;
 use Ebremer\Lws\Vocabulary;
 
 /**
- * Reads access policies of one storage from their JSON form (§11.3).
+ * Reads access policies of one storage from their JSON form (§10.3).
  *
  * Validation is strict, since a policy grants access:
  *

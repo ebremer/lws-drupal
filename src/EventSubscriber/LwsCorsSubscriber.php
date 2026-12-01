@@ -72,7 +72,9 @@ final class LwsCorsSubscriber implements EventSubscriberInterface {
   public const MAX_AGE = 600;
 
   /**
-   * The paths of authorization server metadata (LWS Core §5.2.2, RFC 8414).
+   * The paths of authorization server metadata.
+   *
+   * LWS OAuth Profile §5.2.4, RFC 8414.
    */
   public const METADATA_PATHS = ['/.well-known/lws-configuration', '/.well-known/oauth-authorization-server'];
 

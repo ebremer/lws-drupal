@@ -20,14 +20,14 @@ use Ebremer\Lws\ResourceType;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
- * Access requests and access grants (LWS Core §11, DESIGN.md §6.6).
+ * Access requests and access grants (LWS Core §10, DESIGN.md §6.6).
  *
  * A grant becomes one access policy per entry of its "access", in the same
  * transaction, and revoking it deletes them with it: the next request is
  * decided without them. A request changes no access until a controller
  * grants it.
  *
- * Who may see one (§17.1): the storage's controllers, the agent who
+ * Who may see one (§16.1): the storage's controllers, the agent who
  * submitted it, and for a grant the agents its policies name, unless a
  * client constraint of every such policy excludes the agent's client.
  */
@@ -228,7 +228,7 @@ final class AccessRecords {
       return FALSE;
     }
     // A grant that names the agent through a client it does not use is
-    // withheld from it (§17.1).
+    // withheld from it (§16.1).
     $context = new ResourceContext($storage, $storage->uri, [], TRUE);
     $now = $this->time->getRequestTime();
     foreach ($this->policies->forSource(self::source($record)) as $policy) {

@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests the access request and access grant services (LWS Core §11).
+ * Tests the access request and access grant services (LWS Core §10).
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]
@@ -83,7 +83,7 @@ final class AccessServiceTest extends LwsStorageKernelTestBase {
       $headers['Authorization'] = 'Bearer ' . $this->token($agent, $claims);
     }
     if (is_array($body)) {
-      $headers += ['Content-Type' => 'application/lws+json'];
+      $headers += ['Content-Type' => 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"'];
       $body = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
     return $this->send($method, substr($uri, strlen(self::BASE)), $headers, $body);
@@ -145,7 +145,7 @@ final class AccessServiceTest extends LwsStorageKernelTestBase {
     // Each service is a container.
     $response = $this->as(self::ALICE, 'GET', self::GRANTS);
     $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame('application/lws+json', $response->headers->get('Content-Type'));
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1"', $response->headers->get('Content-Type'));
     $this->assertContains('<https://www.w3.org/ns/lws#Container>; rel="type"', $response->headers->all('link'));
     $this->assertSame('GET, HEAD, POST, OPTIONS', $response->headers->get('Allow'));
     $this->assertSame([
@@ -182,7 +182,7 @@ final class AccessServiceTest extends LwsStorageKernelTestBase {
     // It reads back as submitted, with its id.
     $response = $this->as(self::ALICE, 'GET', $grant);
     $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame('application/lws+json', $response->headers->get('Content-Type'));
+    $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/lws/v1"', $response->headers->get('Content-Type'));
     $this->assertSame(['id' => $grant] + self::document('AccessGrant') + ['urn:example:note' => 'kept'], $this->json($response));
     $this->assertSame('GET, HEAD, DELETE, OPTIONS', $response->headers->get('Allow'));
     $this->assertNotNull($response->getEtag());
@@ -374,7 +374,10 @@ final class AccessServiceTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests the LWS profile: a listing is in it, as a container; an entry not.
+   * Tests the LWS profile: a listing and an entry are in it.
+   *
+   * Both name it in their Content-Type, asked for or not (LWS Core, JSON-LD
+   * Serialization, since the draft of 23 November 2026).
    */
   public function testProfile(): void {
     $profile = 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"';
@@ -385,10 +388,13 @@ final class AccessServiceTest extends LwsStorageKernelTestBase {
     $this->assertSame(406, $this->as(self::ALICE, 'GET', self::GRANTS, NULL, ['Accept' => 'application/ld+json; profile="https://example.org/other"'])->getStatusCode());
 
     $grant = (string) $this->as(self::ALICE, 'POST', self::GRANTS, self::document('AccessGrant'))->headers->get('Location');
-    $this->assertSame(406, $this->as(self::ALICE, 'GET', $grant, NULL, ['Accept' => $profile])->getStatusCode());
-    $response = $this->as(self::ALICE, 'GET', $grant, NULL, ['Accept' => $profile . ', application/ld+json;q=0.5']);
-    $this->assertSame(200, $response->getStatusCode());
-    $this->assertSame('application/ld+json', $response->headers->get('Content-Type'));
+    foreach ([$profile, 'application/ld+json', '*/*'] as $accept) {
+      $response = $this->as(self::ALICE, 'GET', $grant, NULL, ['Accept' => $accept]);
+      $this->assertSame(200, $response->getStatusCode(), $accept);
+      $this->assertSame($profile, $response->headers->get('Content-Type'), $accept);
+    }
+    $this->assertSame('application/lws+json', $this->as(self::ALICE, 'GET', $grant, NULL, ['Accept' => 'application/lws+json'])->headers->get('Content-Type'));
+    $this->assertSame(406, $this->as(self::ALICE, 'GET', $grant, NULL, ['Accept' => 'application/ld+json; profile="https://example.org/other"'])->getStatusCode());
   }
 
 }
