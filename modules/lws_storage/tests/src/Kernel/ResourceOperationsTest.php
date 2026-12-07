@@ -252,11 +252,24 @@ final class ResourceOperationsTest extends LwsStorageKernelTestBase {
     $this->assertSame('bytes 0-3/10', $response->headers->get('Content-Range'));
     $this->assertSame('0123', $this->body($response));
     $this->assertSame('89', $this->body($this->send('GET', $uri, ['Range' => 'bytes=-2'])));
+    // A range with no byte within the content: problem details, whose type
+    // and length replace the content's.
     $unsatisfiable = $this->send('GET', $uri, ['Range' => 'bytes=100-200']);
     $this->assertSame(416, $unsatisfiable->getStatusCode());
     $this->assertSame('bytes */10', $unsatisfiable->headers->get('Content-Range'));
-    $this->assertSame('0', $unsatisfiable->headers->get('Content-Length'));
-    $this->assertSame('', $this->body($unsatisfiable));
+    $this->assertSame('application/problem+json', $unsatisfiable->headers->get('Content-Type'));
+    $problem = $this->body($unsatisfiable);
+    $this->assertSame((string) strlen($problem), $unsatisfiable->headers->get('Content-Length'));
+    $this->assertSame([
+      'type' => 'about:blank',
+      'title' => 'Range Not Satisfiable',
+      'status' => 416,
+      'detail' => 'No byte of the range is within the content, which is 10 bytes long.',
+      'instance' => self::BASE . $uri,
+    ], json_decode($problem, TRUE));
+    $this->assertStringContainsString('no-store', (string) $unsatisfiable->headers->get('Cache-Control'));
+    // A range that ends beyond the content is cut short, not refused.
+    $this->assertSame('89', $this->body($this->send('GET', $uri, ['Range' => 'bytes=8-200'])));
 
     $etag = $this->send('GET', $uri)->getEtag();
     $this->assertSame(206, $this->send('GET', $uri, ['Range' => 'bytes=0-3', 'If-Range' => (string) $etag])->getStatusCode());

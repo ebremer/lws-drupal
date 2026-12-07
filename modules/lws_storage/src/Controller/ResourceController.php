@@ -334,6 +334,7 @@ final class ResourceController implements ContainerInjectionInterface {
       'Content-Type' => (string) $resource->getMediaType(),
       'Cache-Control' => LwsResponse::CACHE_CONTROL,
     ], FALSE, NULL, FALSE, FALSE);
+    $response->setInstance($this->links->uri($storage, $resource));
     $response->headers->set('Link', $this->links->headers($storage, $resource));
     $response->setEtag($resource->getEtag());
     $response->setLastModified(new \DateTimeImmutable('@' . $resource->getChangedTime()));

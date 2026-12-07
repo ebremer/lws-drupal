@@ -407,7 +407,7 @@ Every write is one database transaction. The table maps each operation to its HT
 | Operation | Behaviour (spec §) |
 |---|---|
 | **Storage description** `GET/HEAD {s}/` | CID document ([§5.5](#55-storage-description)). `application/cid` by default; `application/lws+cid` (the drafts before 23 November 2026), `application/ld+json` and `application/json` by negotiation; otherwise `406`. `Vary: Accept`. Readable by anyone. `Link: <{s}/>; rel="…lws#storage"` (§5.1) |
-| **Read data resource** `GET/HEAD` | The stored bytes with the stored `Content-Type`. Headers: `ETag` (strong), `Last-Modified`, `Accept-Ranges: bytes`, single-range `206`/`416` (§8.3, RFC 7233), `Allow`, `Accept-Patch` (JSON resources), and `Link` for `linkset` (`type="application/linkset+json"`), `up`, `type` (`lws#DataResource` plus user types) and `lws#storage` (§8.1, §8.3). Served with Symfony `BinaryFileResponse` for local stream wrappers, and a ranged `StreamedResponse` otherwise |
+| **Read data resource** `GET/HEAD` | The stored bytes with the stored `Content-Type`. Headers: `ETag` (strong), `Last-Modified`, `Accept-Ranges: bytes`, single-range `206`/`416`, the `416` as problem details (§8.3, §8.7, RFC 7233), `Allow`, `Accept-Patch` (JSON resources), and `Link` for `linkset` (`type="application/linkset+json"`), `up`, `type` (`lws#DataResource` plus user types) and `lws#storage` (§8.1, §8.3). Served with Symfony `BinaryFileResponse` for local stream wrappers, and a ranged `StreamedResponse` otherwise |
 | **Read container** `GET/HEAD` | Container representation (§7.1) with items `{id, type, representations, modified}`; a data resource has one representation, `{format, size}`, the one it is stored in. JSON-LD in the LWS profile, which LWS Core requires, always naming the profile in `Content-Type`, for `application/ld+json` with or without the profile parameter, a wildcard or no `Accept`; the same document as `application/lws+json` (the drafts before 23 November 2026) and `application/json` when the client prefers them; `Vary: Accept` is sent. JSON-LD asked for only in other profiles is not chosen. Turtle and the other RDF media types are not offered ([§12](#12-spec-interpretation-decisions), #18). Anything else is `406`. Paginated: see [§5.6](#56-container-listings-and-pagination) |
 | **Conditional read** | `If-None-Match` / `If-Modified-Since` → `304`; `If-Range` (§8.3; RFC 9110 §13) |
 | **Create** `POST` to a container | Creates a container when `Link: <https://www.w3.org/ns/lws#Container>; rel="type"` is present (body ignored), otherwise a data resource from the body and `Content-Type`. The name comes from the `Slug` hint, sanitised to `[A-Za-z0-9._~-]` and made unique (`a.txt` → `a-1.txt`), or else from a generated id. A name never starts with `.`: Drupal's `.htaccess` refuses such path segments with `403`. Other `Link` headers become user-managed metadata (`rel="type"` → `types`); server-managed relations in them are ignored (§8.2). Response: `201`, absolute `Location`, `Link` for `up`, `linkset` and `type`, and `ETag`. Missing target → `404`; target is not a container → `405`. Quota → `507`; rejected by a Drupal file validator → `422` |
@@ -2616,8 +2616,11 @@ services and the vocabulary did not change. Three changes, two of which needed c
     - `move-preserves-identifier` asks every storage that moves resources to keep their
       identifiers, which this one does not, by decision ([§12](#12-spec-interpretation-decisions)
       row 22);
-    - `error-problem-details-416`: the `416` for an unsatisfiable range is not problem details
-      (`application/problem+json`), left for a later step.
+    - `error-problem-details-416`: the `416` for an unsatisfiable range was not problem details
+      (`application/problem+json`). Fixed after the run: `ContentResponse` sends problem details,
+      with `instance` and their own type and length, in place of the content's
+      (`ResourceOperationsTest::testRanges`). Run `506ada62`, from the image built again, is
+      conformant: 239 passed, 1 failed (`move-preserves-identifier`), 22 inapplicable.
 
 ### Build order and milestones
 
