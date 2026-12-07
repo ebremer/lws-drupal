@@ -1,5 +1,5 @@
 # Whether activities name the agent who made the change. Off by default: the
-# core asks that the actor be omitted unless needed (Privacy §16.2).
+# core asks that the actor be omitted unless needed (Privacy §15.1).
 include_actor: false
 limits:
   # The subscriptions one agent may hold at one storage.

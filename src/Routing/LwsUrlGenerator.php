@@ -122,7 +122,7 @@ final class LwsUrlGenerator {
   }
 
   /**
-   * The URI of an access service, or of one of its entries (LWS Core §10).
+   * The URI of an access service, or of one of its entries (lws10-access).
    *
    * @param string $storage
    *   The storage slug.

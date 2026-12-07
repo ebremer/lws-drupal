@@ -83,7 +83,7 @@ final class Activities {
   }
 
   /**
-   * The activity about an access request or grant (LWS Core §10.6).
+   * The activity about an access request or grant (lws10-access §8).
    *
    * @param string $type
    *   The activity type: Create or Delete.

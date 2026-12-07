@@ -9,7 +9,7 @@ use Drupal\lws\Storage\StorageRef;
 use Drupal\lws_authz\Entity\LwsAccessRecordInterface;
 
 /**
- * An access request or grant was created, or deleted (LWS Core §10.6).
+ * An access request or grant was created, or deleted (lws10-access §8).
  *
  * The core asks for notifications of a new request, to the storage's
  * controllers, and of a new grant, to the inbox of the request it answers or

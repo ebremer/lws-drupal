@@ -14,7 +14,7 @@ use Drupal\user\EntityOwnerTrait;
 use Drupal\views\EntityViewsData;
 
 /**
- * An access request or access grant (LWS Core §10).
+ * An access request or access grant (lws10-access).
  *
  * The document is kept as it was submitted, with its "id" added. A grant's
  * policies are lws_policy entities whose source is "grant:{uuid}".

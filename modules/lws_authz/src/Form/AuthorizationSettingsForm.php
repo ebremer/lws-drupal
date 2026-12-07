@@ -139,7 +139,7 @@ final class AuthorizationSettingsForm extends ConfigFormBase {
     $form['local']['openid']['openid_require_as_audience'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Require such ID Tokens to name this authorization server in "aud"'),
-      '#description' => $this->t('Without it, an ID Token issued to any client of such a provider can be exchanged here by that client.'),
+      '#description' => $this->t('Without it, an ID Token issued to any client of such a provider can be exchanged here by that client. Its "aud" must include its "azp", the client, either way.'),
       '#default_value' => (bool) $settings->get('openid.require_as_audience'),
       '#states' => [
         'visible' => [':input[name="openid_discovery"]' => ['checked' => TRUE]],

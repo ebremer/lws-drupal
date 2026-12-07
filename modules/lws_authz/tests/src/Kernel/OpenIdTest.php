@@ -300,7 +300,7 @@ final class OpenIdTest extends LwsStorageKernelTestBase {
       self::CID_URL,
     ], $this->fetched);
     // Keys and documents are cached.
-    $this->assertIssued($this->exchange($this->idToken(['aud' => self::BASE . '/'])));
+    $this->assertIssued($this->exchange($this->idToken(['aud' => [self::CLIENT, self::BASE . '/']])));
     $this->assertSame(3, $this->fetches());
   }
 
@@ -330,7 +330,29 @@ final class OpenIdTest extends LwsStorageKernelTestBase {
    */
   #[DataProvider('faultProvider')]
   public function testFaults(array $claims, array $header, string $reason): void {
-    $this->assertStringContainsString($reason, $this->assertRefused($this->exchange($this->idToken($claims, $header))));
+    $this->assertStringContainsString($reason, $this->assertRefused($this->exchange($this->idToken(self::relativeTimes($claims), $header))));
+  }
+
+  /**
+   * Claims whose times are given relative to now, as "+600", made absolute.
+   *
+   * Data providers run when the suite starts, which on a long run can be
+   * many minutes before the test, so a time in the future must be taken then.
+   *
+   * @param array<string, mixed> $claims
+   *   Claims; "iat", "nbf" and "exp" may be offsets in seconds, as strings.
+   *
+   * @return array<string, mixed>
+   *   The claims, with those offsets added to the current time.
+   */
+  private static function relativeTimes(array $claims): array {
+    foreach (['iat', 'nbf', 'exp'] as $name) {
+      $value = $claims[$name] ?? NULL;
+      if (is_string($value) && preg_match('/^[+-]\d+$/', $value) === 1) {
+        $claims[$name] = time() + (int) $value;
+      }
+    }
+    return $claims;
   }
 
   /**
@@ -351,11 +373,13 @@ final class OpenIdTest extends LwsStorageKernelTestBase {
       'an issuer that is no URL' => [['iss' => 'op'], [], '"iss"'],
       'no audience' => [['aud' => NULL], [], '"aud"'],
       'another audience' => [['aud' => [self::CLIENT]], [], '"aud" must include'],
-      'expired' => [['iat' => time() - 900, 'exp' => time() - 600], [], 'expired'],
+      'this server alone' => [['aud' => [self::BASE]], [], '"azp"'],
+      'another client' => [['aud' => ['https://other.example/app', self::BASE]], [], '"azp"'],
+      'expired' => [['iat' => '-900', 'exp' => '-600'], [], 'expired'],
       'no expiry' => [['exp' => NULL], [], '"exp"'],
       'no issue time' => [['iat' => NULL], [], '"iat"'],
-      'issued in the future' => [['iat' => time() + 600], [], 'future'],
-      'not valid yet' => [['nbf' => time() + 600], [], 'not valid yet'],
+      'issued in the future' => [['iat' => '+600'], [], 'future'],
+      'not valid yet' => [['nbf' => '+600'], [], 'not valid yet'],
       'an unknown key' => [[], ['kid' => 'op-9'], 'does not verify'],
     ];
   }

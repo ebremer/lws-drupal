@@ -368,7 +368,7 @@ final class DeliveryTest extends NotifyKernelTestBase {
   }
 
   /**
-   * Tests notifications of access grants and requests (LWS Core §10.6).
+   * Tests notifications of access grants and requests (lws10-access §8).
    */
   public function testAccessRecords(): void {
     $grant = [

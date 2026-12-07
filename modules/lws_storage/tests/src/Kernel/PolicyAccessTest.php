@@ -15,7 +15,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests access policies at the storage (LWS Core §6.5, §10.3, DESIGN.md §6.5).
+ * Tests access policies at the storage (LWS Core §6.5, lws10-odrl-profile).
+ *
+ * See DESIGN.md §6.5.
  *
  * Alice controls the storage. Bob and the public get what policies give them,
  * which shows in what they read, what they may write, and what listings of

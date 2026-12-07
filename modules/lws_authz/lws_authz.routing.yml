@@ -54,7 +54,7 @@ lws_authz.settings:
   requirements:
     _permission: 'administer lws'
 
-# The access request and access grant services of storages (LWS Core §10), in
+# The access request and access grant services of storages (lws10-access), in
 # the LWS URL space at {storage}/access/requests/ and {storage}/access/grants/.
 # Who may do what depends on the agent and the entry, so the controller
 # decides, refusing as the storage would: a 401 challenge without a token.

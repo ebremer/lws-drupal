@@ -63,7 +63,7 @@ final class TrustedIssuerForm extends EntityForm {
     $form['require_as_audience'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Require this authorization server in "aud"'),
-      '#description' => $this->t("An ID Token that does not name this site's authorization server among its audiences is refused. Without it, the ID Token's \"aud\" must include its \"azp\", the client it was issued to, so that any client the provider issued tokens to may exchange them here (lws10-authn-openid, OpenID Connect Core §3.1.3.7)."),
+      '#description' => $this->t("An ID Token that does not name this site's authorization server among its audiences is refused. Without it, any client the provider issued tokens to may exchange them here. Either way, the ID Token's \"aud\" must include its \"azp\", the client it was issued to (lws10-authn-openid §4)."),
       '#default_value' => $provider->requiresAsAudience(),
     ];
     $form['verify_subject'] = [
