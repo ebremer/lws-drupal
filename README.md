@@ -1,10 +1,11 @@
 # lws-drupal
 
 Drupal 11 modules that make a Drupal site a [W3C Linked Web Storage (LWS)
-1.0](https://www.w3.org/TR/2026/WD-lws10-core-20261123/) server, following the
-specifications as they stood on 30 November 2026: the core Working Draft of
-23 November 2026 and the LWS OAuth Profile. The design, and the plan for building it,
-is in [DESIGN.md](DESIGN.md).
+1.0](https://www.w3.org/TR/2026/WD-lws10-core-20261203/) server, following the
+specifications as they stood on 3 December 2026: the core Working Draft of
+3 December 2026, the LWS OAuth Profile, and the LWS Access Requests and Grants
+and LWS ODRL Access Profile. The design, and the plan for building it, is in
+[DESIGN.md](DESIGN.md).
 
 | Module | What it does |
 |---|---|
@@ -19,13 +20,21 @@ is in [DESIGN.md](DESIGN.md).
 
 ## Status
 
-**Step R3, the drafts of 30 November 2026** (DESIGN.md §10): JSON-LD in the LWS
+**Step R4, the specifications of 3 December 2026** (DESIGN.md §10): access
+requests and grants, and the ODRL access profile, left the core draft for
+documents of their own,
+[lws10-access](https://w3c.github.io/lws-protocol/lws10-access/) and
+[lws10-odrl-profile](https://w3c.github.io/lws-protocol/lws10-odrl-profile/),
+word for word; an OpenID Connect ID Token's `aud` must now include its client,
+`azp`, from every provider; and the authorization server's metadata always lists
+the `https` subject identifier type.
+Before it **step R3, the drafts of 30 November 2026**: JSON-LD in the LWS
 profile (`application/ld+json; profile="https://www.w3.org/ns/lws/v1"`) in place
 of `application/lws+json`, the storage description as `application/cid`, and each
 listed data resource's `representations`; clients of the earlier drafts that ask
 for the old media types still get them. Authentication and authorization are now
 the LWS OAuth Profile's, unchanged. It needs `ebremer/lws-client` `d3202ec`.
-Before it **step R2, the drafts of 9 November 2026**: a create in a container
+Before R3, **step R2, the drafts of 9 November 2026**: a create in a container
 that does not exist is *Target Not Found* (`404`), which it already was. Before
 that **step R1, the drafts of 19 October 2026**: the authorization
 server found through protected resource metadata (RFC 9728), the LWS profile,
@@ -122,8 +131,8 @@ open question (DESIGN.md §14, Q2).
 ## Sharing
 
 A storage's controllers may do anything in it. Anyone else may do what its
-access policies allow. A policy is an `AccessPolicy` of the access profile (LWS
-Core §10.3):
+access policies allow. A policy is an `AccessPolicy` of the ODRL access profile
+([lws10-odrl-profile](https://w3c.github.io/lws-protocol/lws10-odrl-profile/)):
 
 - **who:** an agent, everyone (`http://xmlns.com/foaf/0.1/Agent`, with or
   without a token) or every authenticated agent
@@ -145,7 +154,8 @@ its changes, is then decided where it is now, and a container's policies cover
 what is moved into it ([Moving resources](#moving-resources)).
 
 Over LWS, agents ask for access at the storage's `AccessRequestService`, and its
-controllers grant it at its `AccessGrantService` (LWS Core §10): a grant's
+controllers grant it at its `AccessGrantService`
+([lws10-access](https://w3c.github.io/lws-protocol/lws10-access/)): a grant's
 policies are stored with it, and go when it is revoked. Requests wait on the
 access page, which approves them, granting what they ask, or denies them.
 
@@ -242,7 +252,7 @@ and an `inbox`:
   per subscription. Who made a change is withheld unless the settings say
   otherwise. A new or deleted access request or grant is announced to the
   inbox it names, and a grant made by approving a request to the request's
-  inbox (LWS Core §10.6).
+  inbox (lws10-access §8).
 - **How.** A `POST` of the `Notification` (JSON-LD in the LWS profile) after the
   response is sent, signed with HTTP Message Signatures (RFC 9421) over
   `@method`, `@scheme`, `@authority`, `@path`, `content-type` and
@@ -496,7 +506,9 @@ An ID Token is accepted from a provider in either of two ways:
   service of type `https://www.w3.org/ns/lws#OpenIdProvider` whose
   `serviceEndpoint` is the token's `iss`. The provider's keys come from its
   OpenID Connect Discovery document, and the ID Token's `aud` must include this
-  site's authorization server. Both can be turned off in the settings.
+  site's authorization server. Both can be turned off in the settings. Its
+  `aud` must include its client, `azp`, whatever the settings
+  (lws10-authn-openid §4).
 - **It is configured.** Configured providers are listed at *OpenID Providers*,
   beside the authorization servers, or managed with `lws:op:add`, `lws:op:list`
   and `lws:op:delete`. Each can:
