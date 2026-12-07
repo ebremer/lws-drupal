@@ -33,7 +33,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * A moved one, by where it is now and where it was (onMove()).
  *
  * A new or deleted access request or grant goes to the inbox it names, and a
- * grant made by approving a request to the request's inbox too (§10.6).
+ * grant made by approving a request to the request's inbox too
+ * (lws10-access §8).
  *
  * The activities of one request are batched, one notification per
  * subscription or inbox, and delivered after the response is sent.
@@ -236,7 +237,7 @@ final class Notifier implements EventSubscriberInterface, DestructableInterface 
   /**
    * The agent who made the change, if activities are to name it.
    *
-   * Withheld unless configured (Privacy §16.2).
+   * Withheld unless configured (Privacy §15.1).
    */
   private function actor(): ?string {
     if (!$this->configFactory->get('lws_notify.settings')->get('include_actor')) {

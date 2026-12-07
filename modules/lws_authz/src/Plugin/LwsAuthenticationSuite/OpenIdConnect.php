@@ -33,9 +33,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * - its "alg" is one this site verifies (never "none", nor an HMAC), with no
  *   "crit", and its "typ", if any, is not that of an access token;
  * - it has "sub" and "azp" URIs, and an "iss" URL;
- * - its "aud" includes this authorization server; or, where a configured
- *   provider waives that, the client it was issued to, "azp" (OpenID Connect
- *   Core §3.1.3.7);
+ * - its "aud" includes the client it was issued to, "azp" (lws10-authn-openid
+ *   §4, OpenID Connect Core §3.1.3.7), and this authorization server, unless a
+ *   configured provider waives that;
  * - it has "exp", in the future, and "iat", not in the future, within the
  *   clock skew, and is past any "nbf";
  * - its signature verifies with a key of the provider: pinned for a
@@ -164,7 +164,7 @@ final class OpenIdConnect extends AuthenticationSuiteBase implements ContainerFa
     }
     $client = $claims['azp'] ?? NULL;
     if (!is_string($client) || preg_match(self::URI, $client) !== 1) {
-      throw new InvalidCredentialException('The ID Token has no "azp" URI naming its client (lws10-authn-openid §3).');
+      throw new InvalidCredentialException('The ID Token has no "azp" URI naming its client (lws10-authn-openid §4).');
     }
 
     $provider = $this->provider($issuer);
@@ -203,8 +203,7 @@ final class OpenIdConnect extends AuthenticationSuiteBase implements ContainerFa
    * @param \Drupal\lws_authz\AuthenticationSuite\TokenExchangeContext $context
    *   The token exchange.
    * @param bool $requireServer
-   *   Whether "aud" must include this authorization server, rather than the
-   *   client.
+   *   Whether "aud" must also include this authorization server.
    *
    * @throws \Drupal\lws_authz\AuthenticationSuite\InvalidCredentialException
    */
@@ -214,15 +213,12 @@ final class OpenIdConnect extends AuthenticationSuiteBase implements ContainerFa
     if ($audiences === []) {
       throw new InvalidCredentialException('The ID Token has no "aud".');
     }
-    $server = $context->authorizationServer;
-    if ($requireServer) {
-      if (!in_array($server, $audiences, TRUE) && !in_array($server . '/', $audiences, TRUE)) {
-        throw new InvalidCredentialException(sprintf('The ID Token is not for this authorization server: its "aud" must include %s.', $server));
-      }
-      return;
-    }
     if (!in_array($client, $audiences, TRUE)) {
-      throw new InvalidCredentialException('The ID Token was not issued to its "azp": its "aud" must include it (OpenID Connect Core §3.1.3.7).');
+      throw new InvalidCredentialException('The ID Token was not issued to its "azp": its "aud" must include it (lws10-authn-openid §4, OpenID Connect Core §3.1.3.7).');
+    }
+    $server = $context->authorizationServer;
+    if ($requireServer && !in_array($server, $audiences, TRUE) && !in_array($server . '/', $audiences, TRUE)) {
+      throw new InvalidCredentialException(sprintf('The ID Token is not for this authorization server: its "aud" must include %s.', $server));
     }
   }
 

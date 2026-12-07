@@ -8,7 +8,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\user\EntityOwnerInterface;
 
 /**
- * An access request or access grant of a storage (LWS Core §10).
+ * An access request or access grant of a storage (lws10-access).
  *
  * Its owner is the Drupal user who made it, as by approving a request in
  * the administration pages; 0 when an agent made it over LWS.

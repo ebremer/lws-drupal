@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\lws_authz\Policy;
 
 /**
- * A constraint of an access policy (LWS Core §10.3.5, ODRL).
+ * A constraint of an access policy (lws10-odrl-profile §8, ODRL).
  */
 final class Constraint {
 

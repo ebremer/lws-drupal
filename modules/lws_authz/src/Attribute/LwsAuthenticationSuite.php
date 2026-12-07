@@ -28,8 +28,8 @@ final class LwsAuthenticationSuite extends Plugin {
    *   "subject_token_type" of a token request (LWS OAuth Profile §4.3).
    * @param list<string> $subject_identifier_types
    *   The subject identifier types it accepts, as the authorization server
-   *   metadata lists them: a scheme such as "https", or "did:" followed by a
-   *   DID method name.
+   *   metadata lists them: a URI scheme name such as "https", or "did:"
+   *   followed by a DID method name.
    * @param class-string|null $deriver
    *   The deriver class, if any.
    */

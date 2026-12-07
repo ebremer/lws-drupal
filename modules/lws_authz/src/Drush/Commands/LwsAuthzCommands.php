@@ -156,7 +156,7 @@ final class LwsAuthzCommands extends DrushCommands {
   #[CLI\Argument(name: 'issuer', description: 'Its issuer identifier: the "iss" of its ID Tokens.')]
   #[CLI\Option(name: 'label', description: 'A human-readable name; defaults to the issuer.')]
   #[CLI\Option(name: 'jwks', description: 'A file with the JSON Web Key Set of its signing keys, to pin them. Without it, they are discovered.')]
-  #[CLI\Option(name: 'any-audience', description: 'Accept ID Tokens that do not name this authorization server in "aud", if they name their "azp".')]
+  #[CLI\Option(name: 'any-audience', description: 'Accept ID Tokens that do not name this authorization server in "aud". They must name their "azp" there either way.')]
   #[CLI\Option(name: 'any-subject', description: 'Trust it for any subject, without dereferencing the subject\'s document.')]
   #[CLI\Usage(name: 'drush lws:op:add keycloak https://idp.example/realms/main --any-audience', description: 'Trusts that Keycloak realm for the subjects whose documents name it, though its ID Tokens do not name this site.')]
   public function addProvider(
@@ -188,7 +188,7 @@ final class LwsAuthzCommands extends DrushCommands {
     $this->logger()?->success(dt('Trusted the OpenID Provider @issuer as @id: @audience; @subjects.', [
       '@issuer' => $issuer,
       '@id' => $id,
-      '@audience' => empty($options['any-audience']) ? dt('its ID Tokens must name this server') : dt('its ID Tokens must name their client'),
+      '@audience' => empty($options['any-audience']) ? dt('its ID Tokens must name this server and their client') : dt('its ID Tokens must name their client'),
       '@subjects' => empty($options['any-subject']) ? dt("for subjects whose documents name it") : dt('for any subject'),
     ]));
   }
@@ -219,7 +219,7 @@ final class LwsAuthzCommands extends DrushCommands {
           'label' => $provider->label(),
           'issuer' => $provider->getIssuer(),
           'keys' => $provider->getJwks() === NULL ? 'discovered' : 'pinned',
-          'audience' => $provider->requiresAsAudience() ? 'this server' : 'the client',
+          'audience' => $provider->requiresAsAudience() ? 'this server and the client' : 'the client',
           'subjects' => $provider->verifiesSubject() ? 'those naming it' : 'any',
           'status' => $provider->status() ? 'enabled' : 'disabled',
         ];

@@ -242,7 +242,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Serves one page of a container representation (§7.1, §11.1.3).
+   * Serves one page of a container representation (§7.1, §10.1.3).
    *
    * Every listing is presented as paginated: it links its first page, which
    * is the container's own URI, and the next, previous and last pages where

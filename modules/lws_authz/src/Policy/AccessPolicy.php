@@ -7,7 +7,7 @@ namespace Drupal\lws_authz\Policy;
 use Ebremer\Lws\ResourceType;
 
 /**
- * An access policy of the access profile (LWS Core §10.3).
+ * An access policy of the ODRL access profile (lws10-odrl-profile).
  *
  * The policy model of the decision point (DESIGN.md D5): stored policies,
  * and those an access grant carries, are these.

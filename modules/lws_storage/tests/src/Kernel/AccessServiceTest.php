@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests the access request and access grant services (LWS Core §10).
+ * Tests the access request and access grant services (lws10-access).
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]

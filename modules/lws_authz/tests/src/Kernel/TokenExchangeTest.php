@@ -208,11 +208,12 @@ final class TokenExchangeTest extends LwsStorageKernelTestBase {
       ], $this->json($response));
     }
 
-    // Without suites, it accepts nothing, and says so.
+    // Without suites, it accepts nothing, and says so; the https subject
+    // identifier type is listed all the same, as the OAuth Profile requires.
     $this->config('lws_authz.settings')->set('suites', [])->save();
     $metadata = $this->json($this->send('GET', '/.well-known/lws-configuration'));
     $this->assertSame([], $metadata['subject_token_types_supported']);
-    $this->assertSame([], $metadata['subject_identifier_types_supported']);
+    $this->assertSame(['https'], $metadata['subject_identifier_types_supported']);
     $this->assertOauthError($this->tokenRequest($this->exchange($this->credential())), 'invalid_request');
 
     // The endpoints follow the LWS prefix.
@@ -387,25 +388,48 @@ final class TokenExchangeTest extends LwsStorageKernelTestBase {
    */
   #[DataProvider('faultProvider')]
   public function testCredentialFaults(array $claims, array $header, string $description): void {
-    $response = $this->tokenRequest($this->exchange($this->credential($claims, $header)));
+    $response = $this->tokenRequest($this->exchange($this->credential(self::relativeTimes($claims), $header)));
     $this->assertOauthError($response, 'invalid_request');
     $this->assertStringContainsString($description, $this->json($response)['error_description']);
+  }
+
+  /**
+   * Claims whose times are given relative to now, as "+600", made absolute.
+   *
+   * Data providers run when the suite starts, which on a long run can be
+   * many minutes before the test, so a time in the future must be taken then.
+   *
+   * @param array<string, mixed> $claims
+   *   Claims; "iat", "nbf" and "exp" may be offsets in seconds, as strings.
+   *
+   * @return array<string, mixed>
+   *   The claims, with those offsets added to the current time.
+   */
+  private static function relativeTimes(array $claims): array {
+    foreach (['iat', 'nbf', 'exp'] as $name) {
+      $value = $claims[$name] ?? NULL;
+      if (is_string($value) && preg_match('/^[+-]\d+$/', $value) === 1) {
+        $claims[$name] = time() + (int) $value;
+      }
+    }
+    return $claims;
   }
 
   /**
    * Data provider for testCredentialFaults().
    *
    * @return array<string, array{array<string, mixed>, array<string, mixed>, string}>
-   *   Claims, header and a fragment of the description.
+   *   Claims, with times relative to now, header and a fragment of the
+   *   description.
    */
   public static function faultProvider(): array {
     return [
-      'expired' => [['exp' => time() - 120], [], 'expired'],
+      'expired' => [['exp' => '-120'], [], 'expired'],
       'no exp' => [['exp' => NULL], [], '"exp"'],
       'exp not a number' => [['exp' => 'tomorrow'], [], '"exp"'],
       'no iat' => [['iat' => NULL], [], '"iat"'],
-      'issued in the future' => [['iat' => time() + 600], [], 'future'],
-      'not yet valid' => [['nbf' => time() + 600], [], 'not valid yet'],
+      'issued in the future' => [['iat' => '+600'], [], 'future'],
+      'not yet valid' => [['nbf' => '+600'], [], 'not valid yet'],
       'no sub' => [['sub' => NULL], [], '"sub"'],
       'sub not a URI' => [['sub' => 'alice', 'iss' => 'alice', 'client_id' => 'alice'], [], '"sub"'],
       'no iss' => [['iss' => NULL], [], 'same URI'],

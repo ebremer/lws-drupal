@@ -112,14 +112,18 @@ final class LocalAuthorizationServer implements AuthorizationServerInterface {
   }
 
   /**
-   * Its metadata document (RFC 8414 §2, LWS Core §5.2.2).
+   * Its metadata document (RFC 8414 §2, LWS OAuth Profile §5.2.4).
+   *
+   * An authorization server must support the https subject identifier type,
+   * and its subject_identifier_types_supported must include "https"
+   * (w3c/lws-protocol#312), so that comes first whatever the suites list.
    *
    * @return array<string, mixed>
    *   The document.
    */
   public function metadata(): array {
     $tokenTypes = [];
-    $identifierTypes = [];
+    $identifierTypes = ['https'];
     foreach ($this->suites->enabled() as $tokenType => $suite) {
       $tokenTypes[] = $tokenType;
       $identifierTypes = [...$identifierTypes, ...$suite->subjectIdentifierTypes()];

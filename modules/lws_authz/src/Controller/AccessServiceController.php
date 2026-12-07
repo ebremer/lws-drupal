@@ -40,16 +40,16 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The access request and access grant services of a storage (LWS Core §10).
+ * The access request and access grant services of a storage (lws10-access).
  *
  * Both are LWS containers whose entries are JSON-LD documents in the LWS
- * profile (§10.5):
+ * profile (lws10-access §7):
  *
  * - any authenticated agent may POST a request for itself; only the
  *   storage's controllers may POST a grant, which takes effect at once;
  * - a listing or an entry shows only what the agent may see: everything for
  *   a controller, otherwise the entries it submitted and the grants that name
- *   it (§16.1);
+ *   it (lws10-access §10);
  * - DELETE cancels a request, by its submitter or a controller, or revokes a
  *   grant, by a controller, with immediate effect.
  *
