@@ -14,8 +14,8 @@ use Drupal\Core\Session\AccountSwitcherInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\lws\Routing\LwsUrlGenerator;
 use Drupal\lws\Storage\StorageRegistryInterface;
-use Drupal\lws_authz\Policy\AccessPolicy;
-use Drupal\lws_authz\Policy\AccessPolicyParser;
+use Drupal\lws_authz\Policy\Permission;
+use Drupal\lws_authz\Policy\PolicyParser;
 use Drupal\lws_authz\Policy\PolicyStore;
 use Drupal\lws_projection\Entity\ProjectionInterface;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
@@ -99,7 +99,7 @@ final class Projector implements EventSubscriberInterface, DestructableInterface
     private readonly SerializerInterface $serializer,
     private readonly AccountSwitcherInterface $accountSwitcher,
     private readonly PolicyStore $policies,
-    private readonly AccessPolicyParser $policyParser,
+    private readonly PolicyParser $policyParser,
     private readonly LwsUrlGenerator $urls,
     private readonly QueueFactory $queueFactory,
     private readonly LoggerInterface $logger,
@@ -414,7 +414,7 @@ final class Projector implements EventSubscriberInterface, DestructableInterface
     if ($projection->isPublic() && !$has) {
       $ref = $this->registry->get($storage->getSlug());
       if ($ref !== NULL) {
-        $document = AccessPolicy::document(AccessPolicy::PUBLIC, ['read'], ResourceType::STORAGE_RESOURCE, [$ref->uri]);
+        $document = Permission::document(Permission::PUBLIC, ['read'], ResourceType::STORAGE_RESOURCE, [$ref->uri . 'root/']);
         $this->policies->add($ref, $this->policyParser->parse($document, $ref), $source);
       }
     }

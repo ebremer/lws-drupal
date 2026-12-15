@@ -6,11 +6,14 @@ namespace Drupal\lws_authz\AccessService;
 
 use Drupal\lws\Routing\LwsUrlGenerator;
 use Drupal\lws\Storage\StorageServiceInterface;
+use Drupal\lws_authz\Policy\OdrlProfile;
 use Ebremer\Lws\ServiceType;
-use Ebremer\Lws\Vocabulary;
 
 /**
  * Advertises a storage's access request and grant services (lws10-access §4).
+ *
+ * Both conform to the ODRL access profile, which they name by its URI
+ * (lws10-odrl-profile §4.3).
  */
 final class AccessServices implements StorageServiceInterface {
 
@@ -26,12 +29,12 @@ final class AccessServices implements StorageServiceInterface {
       [
         'type' => ServiceType::ACCESS_REQUEST,
         'serviceEndpoint' => $this->urls->accessUri($slug, 'requests'),
-        'conformsTo' => [Vocabulary::ACCESS_PROFILE],
+        'conformsTo' => [OdrlProfile::URI],
       ],
       [
         'type' => ServiceType::ACCESS_GRANT,
         'serviceEndpoint' => $this->urls->accessUri($slug, 'grants'),
-        'conformsTo' => [Vocabulary::ACCESS_PROFILE],
+        'conformsTo' => [OdrlProfile::URI],
       ],
     ];
   }

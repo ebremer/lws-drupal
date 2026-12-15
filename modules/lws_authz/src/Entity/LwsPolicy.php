@@ -10,16 +10,19 @@ use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\lws_authz\Policy\AccessPolicy;
 use Drupal\lws_authz\Policy\Constraint;
 use Drupal\lws_authz\Policy\LwsPolicyStorageSchema;
+use Drupal\lws_authz\Policy\Permission;
+use Drupal\lws_authz\Policy\Target;
 use Drupal\user\EntityOwnerTrait;
 use Drupal\views\EntityViewsData;
 
 /**
- * A stored access policy, one per AccessPolicy object (DESIGN.md D5).
+ * A stored access policy: one permission of an ODRL policy (DESIGN.md D5).
  *
- * Storage controllers need none: they may do anything in their storage.
+ * A permission an administrator gives, or one of the permissions of the
+ * Agreements of an access grant (lws10-odrl-profile §4.4). Storage
+ * controllers need none: they may do anything in their storage.
  */
 #[ContentEntityType(
   id: 'lws_policy',
@@ -75,25 +78,14 @@ class LwsPolicy extends ContentEntityBase implements LwsPolicyInterface {
       ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED)
       ->setSetting('max_length', 16)
       ->setSetting('is_ascii', TRUE)
-      ->addPropertyConstraints('value', ['AllowedValues' => ['choices' => AccessPolicy::ACTIONS]]);
+      ->addPropertyConstraints('value', ['AllowedValues' => ['choices' => Permission::ACTIONS]]);
 
     $fields['assignee'] = BaseFieldDefinition::create('uri')
       ->setLabel(new TranslatableMarkup('Assignee'))
       ->setDescription(new TranslatableMarkup('The agent it is for; foaf:Agent for everyone, acl:AuthenticatedAgent for every authenticated agent.'))
       ->setRequired(TRUE);
 
-    $fields['target_type'] = BaseFieldDefinition::create('string')
-      ->setLabel(new TranslatableMarkup('Target type'))
-      ->setRequired(TRUE)
-      ->setSetting('max_length', 64)
-      ->setSetting('is_ascii', TRUE)
-      ->addPropertyConstraints('value', ['AllowedValues' => ['choices' => AccessPolicy::TARGET_TYPES]]);
-
-    $fields['target_values'] = BaseFieldDefinition::create('uri')
-      ->setLabel(new TranslatableMarkup('Targets'))
-      ->setDescription(new TranslatableMarkup('The resources it applies to, and the containers whose resources it applies to.'))
-      ->setRequired(TRUE)
-      ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED);
+    $fields['targets'] = static::targetsField();
 
     $fields['constraints'] = BaseFieldDefinition::create('string_long')
       ->setLabel(new TranslatableMarkup('Constraints'))
@@ -127,45 +119,42 @@ class LwsPolicy extends ContentEntityBase implements LwsPolicyInterface {
   /**
    * {@inheritdoc}
    */
-  public function toAccessPolicy(): AccessPolicy {
-    $constraints = [];
-    $json = json_decode((string) $this->get('constraints')->value, TRUE);
-    foreach (is_array($json) ? $json : [] as $constraint) {
-      if (is_array($constraint) && is_string($constraint['leftOperand'] ?? NULL) && is_string($constraint['operator'] ?? NULL)) {
-        $right = $constraint['rightOperand'] ?? NULL;
-        $right = match (TRUE) {
-          is_string($right) => $right,
-          is_array($right) => array_values(array_filter($right, 'is_string')),
-          // A constraint that cannot be read cannot hold.
-          default => '',
-        };
-        $constraints[] = new Constraint($constraint['leftOperand'], $constraint['operator'], $right);
-      }
-      else {
-        $constraints[] = new Constraint('', '', '');
-      }
-    }
-    return new AccessPolicy(
+  public function toPermission(): Permission {
+    // What cannot be read permits nothing: a constraint that never holds, or
+    // a target that covers nothing.
+    $constraints = json_decode((string) $this->get('constraints')->value, TRUE);
+    $targets = json_decode((string) $this->get('targets')->value, TRUE);
+    return new Permission(
       self::values($this, 'actions'),
       (string) $this->get('assignee')->value,
-      (string) $this->get('target_type')->value,
-      self::values($this, 'target_values'),
-      $constraints,
+      array_map(Target::fromJson(...), is_array($targets) && array_is_list($targets) ? $targets : []),
+      array_map(Constraint::fromJson(...), is_array($constraints) && array_is_list($constraints) ? $constraints : [NULL]),
     );
   }
 
   /**
    * {@inheritdoc}
    */
-  public function setAccessPolicy(AccessPolicy $policy): static {
-    $this->set('actions', $policy->actions);
-    $this->set('assignee', $policy->assignee);
-    $this->set('target_type', $policy->targetType);
-    $this->set('target_values', $policy->targetValues);
-    $constraints = array_map(static fn (Constraint $constraint): array => $constraint->toJson(), $policy->constraints);
+  public function setPermission(Permission $permission): static {
+    $this->set('actions', $permission->actions);
+    $this->set('assignee', $permission->assignee);
+    $targets = array_map(static fn (Target $target): string|array => $target->toJson(), $permission->targets);
+    $this->set('targets', json_encode($targets, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    $constraints = array_map(static fn (Constraint $constraint): array => $constraint->toJson(), $permission->constraints);
     $this->set('constraints', json_encode($constraints, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
-    $this->set('not_after', $policy->notAfter());
+    $this->set('not_after', $permission->notAfter());
     return $this;
+  }
+
+  /**
+   * The definition of the targets field, which update 11006 installs.
+   */
+  public static function targetsField(): BaseFieldDefinition {
+    return BaseFieldDefinition::create('string_long')
+      ->setLabel(new TranslatableMarkup('Targets'))
+      ->setDescription(new TranslatableMarkup('A JSON list of targets: the URIs of single resources, and AssetCollection objects of containers with everything in them.'))
+      ->setRequired(TRUE)
+      ->setDefaultValue('[]');
   }
 
   /**
@@ -183,7 +172,7 @@ class LwsPolicy extends ContentEntityBase implements LwsPolicyInterface {
    */
   public function preSave(EntityStorageInterface $storage): void {
     parent::preSave($storage);
-    $this->set('not_after', $this->toAccessPolicy()->notAfter());
+    $this->set('not_after', $this->toPermission()->notAfter());
   }
 
   /**

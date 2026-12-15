@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\lws_storage\Kernel;
 
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_storage\Description\AuxiliaryDescriptions;
 use Ebremer\Lws\Http\LinkHeader;
 use Ebremer\Lws\Json\JsonPatch;
@@ -192,7 +192,7 @@ final class AuxiliaryDescriptionTest extends LwsStorageKernelTestBase {
     // Bob may read the resource, so its description too, but not write it.
     $storage = $this->container->get('lws_storage.storage_registry')->get('alice');
     $this->assertNotNull($storage);
-    $policy = $this->container->get('lws_authz.policy_parser')->parse(AccessPolicy::document('https://id.example/bob', ['read'], 'DataResource', [$uri]), $storage);
+    $policy = $this->container->get('lws_authz.policy_parser')->parse(Permission::document('https://id.example/bob', ['read'], 'DataResource', [$uri]), $storage);
     $this->container->get('lws_authz.policy_store')->add($storage, $policy);
     $read = $this->send('GET', $this->path($description));
     $this->assertSame(200, $read->getStatusCode());

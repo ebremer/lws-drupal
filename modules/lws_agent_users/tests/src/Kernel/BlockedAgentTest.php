@@ -7,7 +7,7 @@ namespace Drupal\Tests\lws_agent_users\Kernel;
 use Drupal\lws\Access\Action;
 use Drupal\lws\Access\ResourceContext;
 use Drupal\lws\Agent\RequestingAgent;
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -23,7 +23,7 @@ final class BlockedAgentTest extends AgentUsersKernelTestBase {
    */
   public function testBlocked(): void {
     $alice = $this->linkedUser('alice', self::ALICE);
-    $this->allow(AccessPolicy::PUBLIC);
+    $this->allow(Permission::PUBLIC);
     $this->assertSame(200, $this->as(self::ALICE, 'GET', '/lws/alice/root/notes')->getStatusCode());
 
     $alice->block()->save();

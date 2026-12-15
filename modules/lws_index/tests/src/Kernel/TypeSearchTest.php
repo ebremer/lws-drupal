@@ -6,7 +6,7 @@ namespace Drupal\Tests\lws_index\Kernel;
 
 use Drupal\lws\Access\AccessDecisionInterface;
 use Drupal\lws\Agent\RequestingAgent;
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_index\Controller\IndexController;
 use Drupal\lws_index\Query\FilterParser;
 use PHPUnit\Framework\Attributes\Group;
@@ -316,7 +316,7 @@ final class TypeSearchTest extends IndexKernelTestBase {
     $this->assertSame([], $this->find(self::BOB, $alpha));
 
     // Public resources are found by anyone.
-    $this->letRead(AccessPolicy::PUBLIC, [$visible]);
+    $this->letRead(Permission::PUBLIC, [$visible]);
     $this->assertSame([$visible], $this->find(NULL, $alpha));
 
     // A policy on the whole storage with a constraint on the resource does
@@ -337,7 +337,7 @@ final class TypeSearchTest extends IndexKernelTestBase {
     $this->assertSame([], $decisions->forAgent($bob, $storage)->readableTargets());
     $this->letRead(self::BOB, ['root/a/', 'root/b']);
     $this->assertSame([self::STORAGE . 'root/a/', self::STORAGE . 'root/b'], $decisions->forAgent($bob, $storage)->readableTargets());
-    $this->letRead(AccessPolicy::AUTHENTICATED, ['']);
+    $this->letRead(Permission::AUTHENTICATED, ['']);
     $this->assertNull($decisions->forAgent($bob, $storage)->readableTargets());
     $alice = new RequestingAgent(self::ALICE, 'https://app.example/id', self::ISSUER);
     $this->assertNull($decisions->forAgent($alice, $storage)->readableTargets());

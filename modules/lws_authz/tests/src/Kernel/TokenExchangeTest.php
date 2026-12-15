@@ -263,9 +263,23 @@ final class TokenExchangeTest extends LwsStorageKernelTestBase {
     $this->assertSame(self::BASE . '/.well-known/oauth-protected-resource/lws/alice/root/', $challenge->resourceMetadata());
     $this->assertSame([self::BASE], $this->json($this->send('GET', '/.well-known/oauth-protected-resource/lws/alice/root/'))['authorization_servers']);
 
-    // The resource without its trailing slash is the audience as given.
-    $token = $this->assertIssued($this->tokenRequest($this->exchange($this->credential(), rtrim(self::STORAGE, '/'))));
-    $this->assertSame(rtrim(self::STORAGE, '/'), Jwt::decodeClaims($token)['aud']);
+    // Since 15 December 2026 the resource is the URL requested, whose 401
+    // names the realm, which is the audience (LWS OAuth Profile §5.2.5.1):
+    // any URL of the storage, a query and all; the storage URI, which
+    // clients of the earlier drafts send, with or without its slash, is one.
+    $this->assertSame(self::STORAGE, $challenge->realm());
+    foreach ([
+      self::STORAGE . 'root/',
+      self::STORAGE . 'root/notes.txt',
+      self::STORAGE . 'root/missing/a%20b?x=1',
+      self::STORAGE . 'meta/00000000-0000-4000-8000-000000000000',
+      self::STORAGE . 'access/requests/',
+      self::STORAGE . 'types/index',
+      rtrim(self::STORAGE, '/'),
+    ] as $resource) {
+      $token = $this->assertIssued($this->tokenRequest($this->exchange($this->credential(), $resource)));
+      $this->assertSame(self::STORAGE, Jwt::decodeClaims($token)['aud'], $resource);
+    }
     $this->assertSame(200, $this->send('GET', '/lws/alice/root/', ['Authorization' => 'Bearer ' . $token])->getStatusCode());
 
     // An audience that is the issuer with a slash, and one of several.
@@ -305,6 +319,10 @@ final class TokenExchangeTest extends LwsStorageKernelTestBase {
     $this->assertSame($base, $claims['iss']);
     $this->assertSame($storage, $claims['aud']);
     $this->assertSame(200, $this->send('GET', '/lws/alice/root/', ['Authorization' => 'Bearer ' . $token])->getStatusCode());
+    // The URL requested, below the base URL's path, is in the realm too.
+    $token = $this->assertIssued($this->tokenRequest($this->exchange($credentials->createToken($base), $storage . 'root/')));
+    $this->assertSame($storage, Jwt::decodeClaims($token)['aud']);
+    $this->assertOauthError($this->tokenRequest($this->exchange($credentials->createToken($base), self::BASE . '/lws/alice/root/')), 'invalid_target');
     // The proxy sends the metadata URL, which has the well-known segment
     // before the path, to the site's own well-known path.
     $challenge = WwwAuthenticate::parse((string) $this->send('GET', '/lws/alice/root/')->headers->get('WWW-Authenticate'))[0];
@@ -358,12 +376,15 @@ final class TokenExchangeTest extends LwsStorageKernelTestBase {
       self::BASE . '/lws/bob/',
       self::BASE . '/lws/carol/',
       self::BASE . '/lws/oauth/',
-      self::STORAGE . 'root/',
+      self::BASE . '/lws/',
+      self::BASE . '/',
+      // Where nothing can be, a malformed path, a fragment.
       self::STORAGE . '/',
+      self::STORAGE . 'elsewhere/',
+      self::STORAGE . 'root/../root/',
+      self::STORAGE . 'root/#x',
       'http://storage.example/lws/alice/',
-      // A resource in the storage, as protected resource metadata names it,
-      // or that metadata's own URL: the storage is what the 401 links to.
-      self::STORAGE . 'root/notes.txt',
+      // The metadata's own URL, which is not in the realm.
       self::BASE . '/.well-known/oauth-protected-resource/lws/alice/',
     ] as $resource) {
       $this->assertOauthError($this->tokenRequest(['resource' => $resource] + $valid), 'invalid_target');

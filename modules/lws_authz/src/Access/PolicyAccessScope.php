@@ -10,13 +10,12 @@ use Drupal\lws\Access\ResourceContext;
 use Drupal\lws\Agent\RequestingAgent;
 use Drupal\lws\Storage\StorageRef;
 use Drupal\lws_authz\Policy\PolicyEvaluator;
-use Ebremer\Lws\ResourceType;
 
 /**
  * What one agent may read in one storage, for container listings and searches.
  *
- * The agent's read policies are loaded once; each question is then answered
- * in memory.
+ * The agent's read permissions are loaded once; each question is then
+ * answered in memory.
  */
 final class PolicyAccessScope implements AgentAccessScopeInterface {
 
@@ -27,8 +26,8 @@ final class PolicyAccessScope implements AgentAccessScopeInterface {
    *   The agent.
    * @param \Drupal\lws\Storage\StorageRef $storage
    *   The storage.
-   * @param list<\Drupal\lws_authz\Policy\AccessPolicy> $policies
-   *   The policies that let the agent read something in the storage.
+   * @param list<\Drupal\lws_authz\Policy\Permission> $permissions
+   *   The permissions that let the agent read something in the storage.
    * @param int $now
    *   The time of the request.
    * @param bool $controls
@@ -37,7 +36,7 @@ final class PolicyAccessScope implements AgentAccessScopeInterface {
   public function __construct(
     private readonly RequestingAgent $agent,
     private readonly StorageRef $storage,
-    private readonly array $policies,
+    private readonly array $permissions,
     private readonly int $now,
     private readonly bool $controls,
   ) {}
@@ -45,24 +44,25 @@ final class PolicyAccessScope implements AgentAccessScopeInterface {
   /**
    * {@inheritdoc}
    *
-   * True when a policy lets the agent read resources of every kind below the
-   * container whatever their format or types.
+   * True when a permission's asset collection covers the container, without
+   * refinements, so that the agent may read everything below it whatever its
+   * kind, format or types, and its constraints hold.
    */
   public function readsSubtree(ResourceContext $container): bool {
     if ($this->controls) {
       return TRUE;
     }
-    foreach ($this->policies as $policy) {
-      if ($policy->targetType !== ResourceType::STORAGE_RESOURCE || !PolicyEvaluator::covers($policy, $container)) {
-        continue;
-      }
-      foreach ($policy->constraints as $constraint) {
+    foreach ($this->permissions as $permission) {
+      foreach ($permission->constraints as $constraint) {
         if (PolicyEvaluator::dependsOnResource($constraint)) {
           continue 2;
         }
       }
-      if (PolicyEvaluator::holds($policy->constraints, Action::Read, $this->agent, $container, $this->now)) {
-        return TRUE;
+      foreach ($permission->targets as $target) {
+        if ($target->collection && $target->refinements === [] && PolicyEvaluator::covers($target, $container)
+          && PolicyEvaluator::holds($permission->constraints, Action::Read, $this->agent, $container, $this->now)) {
+          return TRUE;
+        }
       }
     }
     return FALSE;
@@ -71,19 +71,23 @@ final class PolicyAccessScope implements AgentAccessScopeInterface {
   /**
    * {@inheritdoc}
    *
-   * A policy covers the resources it targets and everything below them
-   * (PolicyEvaluator::covers()); one that targets the storage, everything.
+   * A permission covers the resources it targets and, for an asset
+   * collection, everything below its container (PolicyEvaluator::covers());
+   * one whose collection is the root container's, everything.
    */
   public function readableTargets(): ?array {
     if ($this->controls) {
       return NULL;
     }
+    $root = $this->storage->uri . 'root/';
     $targets = [];
-    foreach ($this->policies as $policy) {
-      if (in_array($this->storage->uri, $policy->targetValues, TRUE)) {
-        return NULL;
+    foreach ($this->permissions as $permission) {
+      foreach ($permission->targets as $target) {
+        if ($target->collection && $target->uri === $root) {
+          return NULL;
+        }
+        $targets[] = $target->uri;
       }
-      array_push($targets, ...$policy->targetValues);
     }
     return array_values(array_unique($targets));
   }
@@ -95,8 +99,8 @@ final class PolicyAccessScope implements AgentAccessScopeInterface {
     if ($this->controls) {
       return TRUE;
     }
-    foreach ($this->policies as $policy) {
-      if (PolicyEvaluator::permits($policy, Action::Read, $this->agent, $resource, $this->now)) {
+    foreach ($this->permissions as $permission) {
+      if (PolicyEvaluator::permits($permission, Action::Read, $this->agent, $resource, $this->now)) {
         return TRUE;
       }
     }

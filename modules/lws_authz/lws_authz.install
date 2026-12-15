@@ -8,6 +8,12 @@
 declare(strict_types=1);
 
 use Drupal\lws\Database\SchemaUpdates;
+use Drupal\lws_authz\Entity\LwsAccessRecordInterface;
+use Drupal\lws_authz\Entity\LwsPolicy;
+use Drupal\lws_authz\Policy\Constraint;
+use Drupal\lws_authz\Policy\EarlierProfile;
+use Drupal\lws_authz\Policy\OdrlProfile;
+use Drupal\lws_authz\Policy\Target;
 
 /**
  * Adds the access policy entity type (step A3).
@@ -74,4 +80,108 @@ function lws_authz_update_11005(): string {
   }
   $settings->set('legacy_challenge', TRUE)->save();
   return '401 challenges name the protected resource metadata, and still carry "as_uri" and "realm" for older clients; turn that off in the authorization settings.';
+}
+
+/**
+ * Policies of the ODRL access profile of 15 December 2026 (R6).
+ *
+ * Each item of the "access" of an access request or grant is now an ODRL
+ * Request or Agreement whose permissions have single resources and asset
+ * collections as targets (lws10-odrl-profile §4, §8). A stored policy keeps
+ * one permission: its target type and values become the new "targets"
+ * field, and its constraints their JSON-LD form, so that it permits what it
+ * did (EarlierProfile). Stored requests and grants are rewritten as the
+ * profile has them now, with a "uid" for each policy and, in a grant, the
+ * controller who made it as the assigner of its permissions.
+ */
+function lws_authz_update_11006(): string {
+  $database = \Drupal::database();
+  $schema = $database->schema();
+  $updates = \Drupal::entityDefinitionUpdateManager();
+  if ($updates->getEntityType('lws_policy') === NULL) {
+    return 'There are no access policies.';
+  }
+  if ($updates->getFieldStorageDefinition('targets', 'lws_policy') === NULL) {
+    $updates->installFieldStorageDefinition('targets', 'lws_policy', 'lws_authz', LwsPolicy::targetsField());
+  }
+
+  // The URI and controllers of each storage, by ID.
+  $storages = [];
+  if ($schema->tableExists('lws_storage')) {
+    $urls = \Drupal::service('lws.url_generator');
+    foreach ($database->select('lws_storage', 's')->fields('s', ['id', 'slug'])->execute() ?? [] as $row) {
+      $storages[(int) $row->id] = ['uri' => $urls->storageUri((string) $row->slug), 'controllers' => []];
+    }
+    if ($schema->tableExists('lws_storage__controllers')) {
+      $rows = $database->select('lws_storage__controllers', 'c')->fields('c', ['entity_id', 'controllers_value'])->orderBy('entity_id')->orderBy('delta')->execute() ?? [];
+      foreach ($rows as $row) {
+        if (isset($storages[(int) $row->entity_id])) {
+          $storages[(int) $row->entity_id]['controllers'][] = (string) $row->controllers_value;
+        }
+      }
+    }
+  }
+
+  $policies = 0;
+  if ($schema->fieldExists('lws_policy', 'target_type')) {
+    $values = [];
+    if ($schema->tableExists('lws_policy__target_values')) {
+      $rows = $database->select('lws_policy__target_values', 'v')->fields('v', ['entity_id', 'target_values_value'])->orderBy('entity_id')->orderBy('delta')->execute() ?? [];
+      foreach ($rows as $row) {
+        $values[(int) $row->entity_id][] = (string) $row->target_values_value;
+      }
+    }
+    $transaction = $database->startTransaction();
+    foreach ($database->select('lws_policy', 'p')->fields('p', ['id', 'storage', 'target_type', 'constraints'])->execute()?->fetchAll() ?? [] as $row) {
+      $targets = EarlierProfile::targets((string) $row->target_type, $values[(int) $row->id] ?? [], $storages[(int) $row->storage]['uri'] ?? '');
+      $constraints = json_decode((string) $row->constraints, TRUE);
+      $constraints = array_map(static fn (mixed $constraint): array => Constraint::fromJson($constraint)->toJson(), is_array($constraints) ? array_values($constraints) : []);
+      $database->update('lws_policy')
+        ->fields([
+          'targets' => json_encode(array_map(static fn (Target $target): string|array => $target->toJson(), $targets), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+          'constraints' => json_encode($constraints, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+          'target_type' => NULL,
+        ])
+        ->condition('id', $row->id)
+        ->execute();
+      $policies++;
+    }
+    if ($schema->tableExists('lws_policy__target_values')) {
+      $database->delete('lws_policy__target_values')->execute();
+    }
+    unset($transaction);
+    // Without data left, their columns and table are dropped at once, rather
+    // than kept for purging.
+    foreach (['target_values', 'target_type'] as $name) {
+      $definition = $updates->getFieldStorageDefinition($name, 'lws_policy');
+      if ($definition !== NULL) {
+        $updates->uninstallFieldStorageDefinition($definition);
+      }
+    }
+  }
+
+  $documents = 0;
+  if ($schema->tableExists('lws_access')) {
+    foreach ($database->select('lws_access', 'a')->fields('a', ['id', 'kind', 'storage', 'creator', 'document'])->execute()?->fetchAll() ?? [] as $row) {
+      $document = json_decode((string) $row->document, TRUE);
+      $access = is_array($document) ? ($document['access'] ?? NULL) : NULL;
+      if (!is_array($access) || array_filter($access, EarlierProfile::isAccessPolicy(...)) === []) {
+        continue;
+      }
+      $storage = $storages[(int) $row->storage] ?? ['uri' => '', 'controllers' => []];
+      $grant = $row->kind === LwsAccessRecordInterface::GRANT;
+      $assigner = $grant ? ($row->creator ?? $storage['controllers'][0] ?? $storage['uri']) : NULL;
+      $converted = EarlierProfile::document($document, $grant ? OdrlProfile::AGREEMENT : OdrlProfile::REQUEST, $storage['uri'], $assigner === '' ? NULL : $assigner);
+      $database->update('lws_access')
+        ->fields(['document' => json_encode($converted, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)])
+        ->condition('id', $row->id)
+        ->execute();
+      $documents++;
+    }
+  }
+  \Drupal::entityTypeManager()->getStorage('lws_policy')->resetCache();
+  if ($updates->getEntityType('lws_access') !== NULL) {
+    \Drupal::entityTypeManager()->getStorage('lws_access')->resetCache();
+  }
+  return sprintf('Access policies are permissions of the ODRL access profile of 15 December 2026: %d stored policies and %d access requests and grants were rewritten as it has them.', $policies, $documents);
 }

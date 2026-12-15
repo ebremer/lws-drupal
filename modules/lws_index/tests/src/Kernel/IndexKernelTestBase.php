@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\lws_index\Kernel;
 
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Constraint;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_index\Indexer;
 use Drupal\Tests\lws_storage\Kernel\LwsStorageKernelTestBase;
 use Ebremer\Lws\MediaType;
@@ -219,20 +220,26 @@ abstract class IndexKernelTestBase extends LwsStorageKernelTestBase {
    * Lets an agent read resources of the storage.
    *
    * @param string $agent
-   *   The agent, or AccessPolicy::PUBLIC.
+   *   The agent, or Permission::PUBLIC.
    * @param list<string> $paths
-   *   Paths under the storage URI; "" for the storage itself.
-   * @param list<array<string, mixed>> $constraints
-   *   Constraint objects.
+   *   Paths under the storage URI; "" for the storage itself, which stands
+   *   for its root container. Containers include what they contain.
+   * @param list<array<string, mixed>> $refinements
+   *   Refinements of the containers' asset collections, with plain right
+   *   operands (lws10-odrl-profile §10).
    *
    * @return int
    *   The policy ID.
    */
-  protected function letRead(string $agent, array $paths, array $constraints = []): int {
+  protected function letRead(string $agent, array $paths, array $refinements = []): int {
     $storage = $this->container->get('lws_storage.storage_registry')->get('alice');
     $this->assertNotNull($storage);
-    $document = AccessPolicy::document($agent, ['read'], 'StorageResource', array_map(static fn (string $path): string => self::STORAGE . $path, $paths));
-    $document['constraint'] = $constraints;
+    $document = Permission::document($agent, ['read'], 'StorageResource', array_map(static fn (string $path): string => self::STORAGE . $path, $paths));
+    foreach ($document['target'] as $i => $target) {
+      if (is_array($target) && $refinements !== []) {
+        $document['target'][$i]['refinement'] = array_map(static fn (array $refinement): array => Constraint::fromJson($refinement)->toJson(), $refinements);
+      }
+    }
     $policy = $this->container->get('lws_authz.policy_parser')->parse($document, $storage);
     return (int) $this->container->get('lws_authz.policy_store')->add($storage, $policy)->id();
   }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\lws_projection\Kernel;
 
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -70,7 +70,7 @@ final class ProjectionTest extends ProjectionKernelTestBase {
     $storage = $this->container->get('lws_storage.storage_registry')->get('content');
     $this->assertNotNull($storage);
     $bob = 'https://bob.example/#me';
-    $document = AccessPolicy::document($bob, ['read', 'create', 'modify', 'delete'], 'StorageResource', [$storage->uri]);
+    $document = Permission::document($bob, ['read', 'create', 'modify', 'delete'], 'StorageResource', [$storage->uri]);
     $this->container->get('lws_authz.policy_store')->add($storage, $this->container->get('lws_authz.policy_parser')->parse($document, $storage));
     $token = ['Authorization' => 'Bearer ' . $this->token($bob, ['aud' => $storage->uri])];
     $path = self::STORAGE . 'root/node/article/' . $hello->id();

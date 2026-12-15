@@ -6,8 +6,10 @@ namespace Drupal\Tests\lws_storage\Kernel;
 
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Constraint;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_authz\Policy\PolicyStore;
+use Drupal\lws_authz\Policy\Target;
 use Drupal\lws_storage\Controller\StorageAccessController;
 use Drupal\lws_storage\Form\ShareForm;
 use PHPUnit\Framework\Attributes\Group;
@@ -77,27 +79,40 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Adds a policy to the storage.
+   * Adds a policy to the storage: a permission.
    *
    * @param string $assignee
    *   The assignee.
    * @param list<string> $actions
    *   The actions.
-   * @param string $targetType
-   *   The target type, as a term.
+   * @param string $kind
+   *   Which resources in the containers, as a term (Permission::document()).
    * @param list<string> $targets
-   *   The target URIs.
+   *   The target URIs: containers, with what they contain, and data
+   *   resources.
    * @param list<array<string, mixed>> $constraints
-   *   Constraint objects.
+   *   Constraint objects with plain right operands: format and type narrow
+   *   the containers' asset collections, as refinements
+   *   (lws10-odrl-profile §10), and the others constrain the permission.
    *
    * @return int
    *   The policy ID.
    */
-  private function share(string $assignee, array $actions, string $targetType, array $targets, array $constraints = []): int {
+  private function share(string $assignee, array $actions, string $kind, array $targets, array $constraints = []): int {
     $storage = $this->container->get('lws_storage.storage_registry')->get('alice');
     $this->assertNotNull($storage);
-    $document = AccessPolicy::document($assignee, $actions, $targetType, $targets);
-    $document['constraint'] = $constraints;
+    $document = Permission::document($assignee, $actions, $kind, $targets);
+    foreach ($constraints as $constraint) {
+      $json = Constraint::fromJson($constraint)->toJson();
+      if (!in_array($json['leftOperand'], Constraint::REFINEMENTS, TRUE)) {
+        $document['constraint'][] = $json;
+        continue;
+      }
+      foreach ($document['target'] as $i => $target) {
+        $this->assertIsArray($target, 'A refinement needs a container.');
+        $document['target'][$i]['refinement'][] = $json;
+      }
+    }
     $policy = $this->container->get('lws_authz.policy_parser')->parse($document, $storage);
     return (int) $this->policies->add($storage, $policy)->id();
   }
@@ -180,10 +195,10 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
     ]);
     $this->share(self::BOB, ['read'], 'Container', [self::SHARED]);
     // Everyone reads the photos, and the containers.
-    $this->share(AccessPolicy::PUBLIC, ['read'], 'DataResource', [self::SHARED], [
+    $this->share(Permission::PUBLIC, ['read'], 'DataResource', [self::SHARED], [
       ['leftOperand' => 'type', 'operator' => 'eq', 'rightOperand' => self::PHOTO],
     ]);
-    $this->share(AccessPolicy::PUBLIC, ['read'], 'Container', [self::SHARED]);
+    $this->share(Permission::PUBLIC, ['read'], 'Container', [self::SHARED]);
 
     $this->assertSame([['a.txt', 'b.png', 'd.html', 'sub/'], 4], $this->listing(self::ALICE, self::SHARED));
     // Bob gets the public's too.
@@ -232,7 +247,7 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
    * Tests creating, judged on the container and on the new resource.
    */
   public function testCreate(): void {
-    $this->share(self::BOB, ['create', 'read'], 'Container', [self::SHARED], [
+    $this->share(self::BOB, ['create', 'read'], 'StorageResource', [self::SHARED], [
       ['leftOperand' => 'format', 'operator' => 'isAnyOf', 'rightOperand' => ['image/png', 'image/jpeg']],
     ]);
     $png = ['Content-Type' => 'image/png'];
@@ -253,6 +268,18 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
     $this->assertSame(201, $this->statusOf(self::CAROL, 'POST', self::SHARED, $photoPng, 'png'));
     $this->assertSame(201, $this->statusOf(self::CAROL, 'POST', self::SHARED, ['Link' => self::CONTAINER . ', ' . $photo]));
     $this->assertSame(403, $this->statusOf(self::CAROL, 'POST', self::SHARED, ['Content-Type' => 'image/png'], 'png'));
+
+    // Containers only: a type refinement, judged on what is created.
+    $this->share(self::CAROL, ['create'], 'Container', [self::ROOT . 'private/']);
+    $this->assertSame(201, $this->statusOf(self::CAROL, 'POST', self::ROOT . 'private/', ['Link' => self::CONTAINER]));
+    $this->assertSame(403, $this->statusOf(self::CAROL, 'POST', self::ROOT . 'private/', ['Content-Type' => 'image/png'], 'png'));
+    // A single container (§8.1): resources may be created in it.
+    $storage = $this->container->get('lws_storage.storage_registry')->get('alice');
+    $this->assertNotNull($storage);
+    $single = ['action' => ['create'], 'assignee' => self::BOB, 'target' => self::SHARED . 'sub/'];
+    $this->policies->add($storage, $this->container->get('lws_authz.policy_parser')->parse($single, $storage));
+    $this->assertSame(201, $this->statusOf(self::BOB, 'POST', self::SHARED . 'sub/', ['Content-Type' => 'text/plain'], 'x'));
+    $this->assertSame(403, $this->statusOf(self::BOB, 'POST', self::SHARED, ['Content-Type' => 'text/plain'], 'x'));
   }
 
   /**
@@ -306,7 +333,7 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
     $other = $this->as(self::BOB, 'GET', self::ROOT . 'private/c.txt', [], NULL, ['client_id' => 'https://other.example/id']);
     $this->assertSame(403, $other->getStatusCode());
 
-    $this->share(AccessPolicy::AUTHENTICATED, ['read'], 'DataResource', [self::SHARED . 'a.txt']);
+    $this->share(Permission::AUTHENTICATED, ['read'], 'DataResource', [self::SHARED . 'a.txt']);
     $this->assertSame(200, $this->statusOf(self::CAROL, 'GET', self::SHARED . 'a.txt'));
     $this->assertSame(401, $this->statusOf(NULL, 'GET', self::SHARED . 'a.txt'));
 
@@ -383,7 +410,7 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
     $this->assertStringContainsString('resource_metadata=', (string) $anonymous->headers->get('WWW-Authenticate'));
 
     // The public, within a policy of its own.
-    $this->share(AccessPolicy::PUBLIC, ['create'], 'StorageResource', [self::SHARED . 'sub/']);
+    $this->share(Permission::PUBLIC, ['create'], 'StorageResource', [self::SHARED . 'sub/']);
     $this->assertSame(404, $this->statusOf(NULL, 'POST', self::SHARED . 'sub/missing/', $text, 'test'));
     $this->assertSame(201, $this->statusOf(NULL, 'POST', self::SHARED . 'sub/', $text, 'test'));
 
@@ -417,14 +444,14 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
     $this->assertSame([], $formState->getErrors());
     $policies = $this->policies->forStorage((int) $storage->id());
     $this->assertCount(1, $policies);
-    $policy = reset($policies)->toAccessPolicy();
+    $policy = reset($policies)->toPermission();
     $this->assertSame(['read', 'create'], $policy->actions);
-    $this->assertSame([self::SHARED, self::ROOT . 'private/c.txt'], $policy->targetValues);
+    $this->assertEquals([Target::collection(self::SHARED), Target::asset(self::ROOT . 'private/c.txt')], $policy->targets);
     $this->assertSame(200, $this->statusOf(self::BOB, 'GET', self::ROOT . 'private/c.txt'));
 
     // What the parser refuses, the form refuses.
     $formState = (new FormState())->setValues([
-      'who' => AccessPolicy::PUBLIC,
+      'who' => Permission::PUBLIC,
       'actions' => ['read' => 'read'],
       'target_type' => 'https://www.w3.org/ns/lws#StorageResource',
       'targets' => 'https://elsewhere.example/',

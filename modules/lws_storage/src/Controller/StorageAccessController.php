@@ -15,8 +15,10 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\lws_authz\AccessService\AccessRecords;
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Constraint;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_authz\Policy\PolicyStore;
+use Drupal\lws_authz\Policy\Target;
 use Drupal\lws_storage\LwsStorageAccessControlHandler;
 use Drupal\lws_storage\StorageRegistry;
 use Drupal\lws_storage\Entity\LwsStorageInterface;
@@ -118,18 +120,17 @@ final class StorageAccessController implements ContainerInjectionInterface {
     $rows = [];
     foreach ($this->policies->forStorage((int) $lws_storage->id()) as $id => $entity) {
       $grant = $this->records->grantOf($ref, $entity->getSource());
-      $policy = $entity->toAccessPolicy();
+      $policy = $entity->toPermission();
       $rows[] = [
         self::assignee($policy->assignee),
         implode(', ', $policy->actions),
         [
           'data' => [
             '#theme' => 'item_list',
-            '#items' => $policy->targetValues,
-            '#prefix' => substr($policy->targetType, strlen('https://www.w3.org/ns/lws#')),
+            '#items' => array_map(self::target(...), $policy->targets),
           ],
         ],
-        implode('; ', array_map(static fn ($constraint): string => sprintf('%s %s %s', $constraint->leftOperand, $constraint->operator, implode(', ', (array) $constraint->rightOperand)), $policy->constraints)),
+        implode('; ', array_map(self::constraint(...), $policy->constraints)),
         $grant === NULL ? $entity->getSource() : $this->records->uri($ref, $grant),
         $this->dateFormatter->format((int) $entity->get('created')->value, 'short'),
         [
@@ -169,12 +170,33 @@ final class StorageAccessController implements ContainerInjectionInterface {
   }
 
   /**
+   * How a target reads: a resource, or a container with what is in it.
+   */
+  public static function target(Target $target): string {
+    if (!$target->collection) {
+      return $target->uri;
+    }
+    $refinements = $target->refinements === [] ? '' : ' (' . implode('; ', array_map(self::constraint(...), $target->refinements)) . ')';
+    return (string) new TranslatableMarkup('@uri and everything in it@refinements', [
+      '@uri' => $target->uri,
+      '@refinements' => $refinements,
+    ]);
+  }
+
+  /**
+   * How a constraint or refinement reads.
+   */
+  public static function constraint(Constraint $constraint): string {
+    return sprintf('%s %s %s', $constraint->leftOperand, $constraint->operator, implode(', ', (array) $constraint->rightOperand));
+  }
+
+  /**
    * How an assignee reads.
    */
   public static function assignee(string $assignee): string {
     return match ($assignee) {
-      AccessPolicy::PUBLIC => (string) new TranslatableMarkup('Everyone'),
-      AccessPolicy::AUTHENTICATED => (string) new TranslatableMarkup('Every authenticated agent'),
+      Permission::PUBLIC => (string) new TranslatableMarkup('Everyone'),
+      Permission::AUTHENTICATED => (string) new TranslatableMarkup('Every authenticated agent'),
       default => $assignee,
     };
   }

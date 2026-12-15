@@ -106,7 +106,7 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
     $this->assertSame(0, $this->json($this->as(self::BOB, 'GET', '/lws/alice/notifications/'))['totalItems']);
     $challenge = $this->as(NULL, 'GET', $path);
     $this->assertSame(401, $challenge->getStatusCode());
-    $this->assertStringStartsWith('Bearer resource_metadata="' . self::BASE . '/.well-known/oauth-protected-resource' . $path . '"', (string) $challenge->headers->get('WWW-Authenticate'));
+    $this->assertStringStartsWith('Bearer realm="' . self::STORAGE . '", resource_metadata="' . self::BASE . '/.well-known/oauth-protected-resource' . $path . '"', (string) $challenge->headers->get('WWW-Authenticate'));
     $this->assertSame(401, $this->as(NULL, 'GET', '/lws/alice/notifications/')->getStatusCode());
   }
 

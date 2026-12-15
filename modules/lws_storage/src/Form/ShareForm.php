@@ -7,9 +7,9 @@ namespace Drupal\lws_storage\Form;
 use Drupal\Core\Datetime\DrupalDateTime;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\lws_authz\Policy\AccessPolicy;
-use Drupal\lws_authz\Policy\AccessPolicyParser;
 use Drupal\lws_authz\Policy\InvalidPolicyException;
+use Drupal\lws_authz\Policy\Permission;
+use Drupal\lws_authz\Policy\PolicyParser;
 use Drupal\lws_authz\Policy\PolicyStore;
 use Drupal\lws_storage\Entity\LwsStorageInterface;
 use Drupal\lws_storage\ResourceLinks;
@@ -23,7 +23,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 final class ShareForm extends FormBase {
 
   public function __construct(
-    protected AccessPolicyParser $parser,
+    protected PolicyParser $parser,
     protected PolicyStore $policies,
     protected StorageRegistry $storages,
     protected ResourceLinks $links,
@@ -75,8 +75,8 @@ final class ShareForm extends FormBase {
       '#title' => $this->t('With'),
       '#options' => [
         'agent' => $this->t('An agent'),
-        AccessPolicy::AUTHENTICATED => $this->t('Every authenticated agent'),
-        AccessPolicy::PUBLIC => $this->t('Everyone, without a token'),
+        Permission::AUTHENTICATED => $this->t('Every authenticated agent'),
+        Permission::PUBLIC => $this->t('Everyone, without a token'),
       ],
       '#default_value' => 'agent',
       '#required' => TRUE,
@@ -103,6 +103,7 @@ final class ShareForm extends FormBase {
     $form['share']['target_type'] = [
       '#type' => 'select',
       '#title' => $this->t('Resources'),
+      '#description' => $this->t('Of the resources in the containers below, which kind it covers.'),
       '#options' => [
         ResourceType::STORAGE_RESOURCE => $this->t('Containers and data resources'),
         ResourceType::CONTAINER => $this->t('Containers only'),
@@ -113,7 +114,7 @@ final class ShareForm extends FormBase {
     $form['share']['targets'] = [
       '#type' => 'textarea',
       '#title' => $this->t('In'),
-      '#description' => $this->t('The URIs of resources, one per line. A container includes everything in it, at any depth.'),
+      '#description' => $this->t('The URIs of resources, one per line. A container, whose URI ends in a slash, includes everything in it, at any depth.'),
       '#default_value' => $root,
       '#rows' => 3,
       '#required' => TRUE,
@@ -156,7 +157,7 @@ final class ShareForm extends FormBase {
     }
     $until = $form_state->getValue('until');
     $client = trim((string) $form_state->getValue('client'));
-    $document = AccessPolicy::document(
+    $document = Permission::document(
       $assignee,
       array_values(array_filter((array) $form_state->getValue('actions'), 'is_string')),
       (string) $form_state->getValue('target_type'),
@@ -185,7 +186,7 @@ final class ShareForm extends FormBase {
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $storage = $form_state->get('storage');
     $policy = $form_state->get('policy');
-    assert($storage instanceof LwsStorageInterface && $policy instanceof AccessPolicy);
+    assert($storage instanceof LwsStorageInterface && $policy instanceof Permission);
     $this->policies->add($this->storages->ref($storage), $policy, 'admin', (int) $this->currentUser()->id());
     $this->messenger()->addStatus($this->t('Shared with @who.', ['@who' => $policy->assignee]));
     $this->logger('lws_storage')->notice('Shared @storage with @who: @actions.', [

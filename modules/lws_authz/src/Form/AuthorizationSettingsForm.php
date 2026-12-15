@@ -97,8 +97,8 @@ final class AuthorizationSettingsForm extends ConfigFormBase {
     ];
     $form['legacy_challenge'] = [
       '#type' => 'checkbox',
-      '#title' => $this->t('Keep the challenge parameters of earlier drafts'),
-      '#description' => $this->t('A 401 names the protected resource metadata of the URL requested ("resource_metadata"), which names the authorization server. Also send "as_uri" (the authorization server) and "realm" (the storage), which clients written for the LWS drafts before 19 October 2026 look for instead.'),
+      '#title' => $this->t('Keep the challenge parameter of earlier drafts'),
+      '#description' => $this->t('A 401 names its realm, the storage, which access tokens are for ("realm"), and the protected resource metadata of the URL requested ("resource_metadata"), which names the authorization server. Also send "as_uri" (the authorization server), which clients written for the LWS drafts before 19 October 2026 look for instead.'),
       '#default_value' => (bool) $settings->get('legacy_challenge'),
     ];
 

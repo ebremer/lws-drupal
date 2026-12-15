@@ -29,10 +29,10 @@ use Symfony\Component\HttpFoundation\Request;
  * modules, such as simple_oauth.
  *
  * It never rejects a request. It records the outcome on the request for the
- * access check, together with what a 401 needs: the storage, its
- * authorization server, and whether the challenge keeps the parameters of the
- * drafts before 19 October 2026 (lws_authz.settings:legacy_challenge;
- * DESIGN.md §5.4).
+ * access check, together with what a 401 needs: the storage, whose URI is the
+ * realm of the challenge, its authorization server, and whether the challenge
+ * keeps the "as_uri" of the drafts before 19 October 2026
+ * (lws_authz.settings:legacy_challenge; DESIGN.md §6.7).
  *
  * With lws_agent_users, an agent that acts as a Drupal user is that user for
  * the request, and carries what the user makes of it (AgentUsersInterface).

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\lws_index\Kernel;
 
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -72,7 +72,7 @@ final class TypeIndexTest extends IndexKernelTestBase {
     $this->letRead(self::BOB, [''], [['leftOperand' => 'format', 'operator' => 'eq', 'rightOperand' => 'image/png']]);
     $this->assertSame([self::T . 'Picture', self::LWS_DATA], $this->listed($this->as(self::BOB, 'GET', self::INDEX)));
 
-    $this->letRead(AccessPolicy::PUBLIC, ['root/private/hidden']);
+    $this->letRead(Permission::PUBLIC, ['root/private/hidden']);
     $this->assertSame([self::T . 'Beta', self::LWS_DATA], $this->listed($this->as(NULL, 'GET', self::INDEX)));
   }
 
@@ -85,7 +85,7 @@ final class TypeIndexTest extends IndexKernelTestBase {
       $response = $this->as(NULL, $method, $path, $headers, '{}');
       $this->assertSame(401, $response->getStatusCode(), $method);
       $challenge = (string) $response->headers->get('WWW-Authenticate');
-      $this->assertStringStartsWith('Bearer resource_metadata="' . self::BASE . '/.well-known/oauth-protected-resource' . $path . '"', $challenge);
+      $this->assertStringStartsWith('Bearer realm="' . self::STORAGE . '", resource_metadata="' . self::BASE . '/.well-known/oauth-protected-resource' . $path . '"', $challenge);
       $this->assertStringContainsString('error="invalid_token"', $challenge);
     }
   }
