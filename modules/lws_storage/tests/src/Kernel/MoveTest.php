@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\lws_storage\Kernel;
 
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_storage\ResourceMoves;
 use Ebremer\Lws\Http\LinkHeader;
 use Ebremer\Lws\Json\JsonPatch;
@@ -180,7 +180,7 @@ final class MoveTest extends LwsStorageKernelTestBase {
   private function share(string $assignee, array $actions, array $targets, string $targetType = 'StorageResource'): void {
     $storage = $this->container->get('lws_storage.storage_registry')->get('alice');
     $this->assertNotNull($storage);
-    $policy = $this->container->get('lws_authz.policy_parser')->parse(AccessPolicy::document($assignee, $actions, $targetType, $targets), $storage);
+    $policy = $this->container->get('lws_authz.policy_parser')->parse(Permission::document($assignee, $actions, $targetType, $targets), $storage);
     $this->container->get('lws_authz.policy_store')->add($storage, $policy);
   }
 

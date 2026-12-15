@@ -395,16 +395,22 @@ final class DeliveryTest extends NotifyKernelTestBase {
    */
   public function testAccessRecords(): void {
     $grant = [
-      '@context' => ['https://www.w3.org/ns/lws/v1'],
+      '@context' => ['https://www.w3.org/ns/lws/v1', 'https://www.w3.org/ns/lws/odrl/v1'],
       'type' => ['AccessGrant'],
       'storage' => self::STORAGE,
       'inbox' => 'https://inbox.example/bob',
       'access' => [
         [
-          'type' => ['AccessPolicy'],
-          'action' => ['read'],
-          'assignee' => self::BOB,
-          'target' => ['type' => 'StorageResource', 'value' => [self::STORAGE . 'root/notes/']],
+          'type' => ['Agreement'],
+          'profile' => 'https://www.w3.org/TR/lws10-odrl-profile/',
+          'permission' => [
+            [
+              'action' => ['read'],
+              'assigner' => self::ALICE,
+              'assignee' => self::BOB,
+              'target' => ['type' => 'AssetCollection', 'source' => self::STORAGE . 'root/notes/'],
+            ],
+          ],
         ],
       ],
     ];
@@ -427,6 +433,7 @@ final class DeliveryTest extends NotifyKernelTestBase {
     // Approving a request tells its inbox of the grant, and that the request
     // is settled, in one notification.
     $request = ['type' => ['AccessRequest'], 'inbox' => 'https://inbox.example/request'] + $grant;
+    $request['access'][0]['type'] = ['Request'];
     $response = $this->as(self::BOB, 'POST', '/lws/alice/access/requests/', ['Content-Type' => 'application/ld+json; profile="https://www.w3.org/ns/lws/v1"'], json_encode($request, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     $this->assertSame(201, $response->getStatusCode(), (string) $response->getContent());
     $this->assertSame(['Create'], $this->activities($this->deliveriesTo('https://inbox.example/request')[0])[0]['type']);

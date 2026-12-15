@@ -10,7 +10,7 @@ use Drupal\lws\Storage\StorageRef;
 use Drupal\lws_authz\Entity\LwsPolicyInterface;
 
 /**
- * Stores the access policies of storages.
+ * Stores the access policies of storages: one permission each.
  */
 final class PolicyStore {
 
@@ -26,8 +26,8 @@ final class PolicyStore {
    * @param list<string> $assignees
    *   The assignees.
    *
-   * @return list<\Drupal\lws_authz\Policy\AccessPolicy>
-   *   The policies.
+   * @return list<\Drupal\lws_authz\Policy\Permission>
+   *   Their permissions.
    */
   public function forAssignees(int $storageId, array $assignees): array {
     $ids = $this->storage()->getQuery()
@@ -38,10 +38,10 @@ final class PolicyStore {
     $policies = [];
     foreach ($this->storage()->loadMultiple($ids) as $entity) {
       assert($entity instanceof LwsPolicyInterface);
-      $policy = $entity->toAccessPolicy();
+      $permission = $entity->toPermission();
       // The database may compare case-insensitively; URIs do not.
-      if (in_array($policy->assignee, $assignees, TRUE)) {
-        $policies[] = $policy;
+      if (in_array($permission->assignee, $assignees, TRUE)) {
+        $policies[] = $permission;
       }
     }
     return $policies;
@@ -80,29 +80,29 @@ final class PolicyStore {
    *
    * @param \Drupal\lws\Storage\StorageRef $storage
    *   The storage it applies in.
-   * @param \Drupal\lws_authz\Policy\AccessPolicy $policy
-   *   The policy, as the parser read it.
+   * @param \Drupal\lws_authz\Policy\Permission $permission
+   *   The permission, as the parser read it.
    * @param string $source
    *   Where it comes from: "admin", or "grant:{id}".
    * @param int $uid
    *   The Drupal user who made it; 0 for none, as for Drush or a grant.
    */
-  public function add(StorageRef $storage, AccessPolicy $policy, string $source = 'admin', int $uid = 0): LwsPolicyInterface {
+  public function add(StorageRef $storage, Permission $permission, string $source = 'admin', int $uid = 0): LwsPolicyInterface {
     $entity = $this->storage()->create(['storage' => $storage->id, 'source' => $source, 'uid' => $uid]);
     assert($entity instanceof LwsPolicyInterface);
-    $entity->setAccessPolicy($policy)->save();
+    $entity->setPermission($permission)->save();
     return $entity;
   }
 
   /**
-   * The policies from one source, such as an access grant.
+   * The permissions of the policies from one source, such as an access grant.
    *
-   * @return list<\Drupal\lws_authz\Policy\AccessPolicy>
-   *   The policies.
+   * @return list<\Drupal\lws_authz\Policy\Permission>
+   *   The permissions.
    */
   public function forSource(string $source): array {
     return array_values(array_map(
-      static fn (LwsPolicyInterface $entity): AccessPolicy => $entity->toAccessPolicy(),
+      static fn (LwsPolicyInterface $entity): Permission => $entity->toPermission(),
       $this->bySource($source),
     ));
   }

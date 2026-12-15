@@ -2,11 +2,12 @@
 
 Drupal 11 modules that make a Drupal site a [W3C Linked Web Storage (LWS)
 1.0](https://w3c.github.io/lws-protocol/) server, following the specifications
-as they stood on 14 December 2026: the core editor's draft of 14 December 2026
+as they stood on 15 December 2026: the core editor's draft of 14 December 2026
 (after the [Working Draft of 3 December
-2026](https://www.w3.org/TR/2026/WD-lws10-core-20261203/)), the LWS OAuth
-Profile, and the LWS Access Requests and Grants and LWS ODRL Access Profile. The design, and the plan for building it, is in
-[DESIGN.md](DESIGN.md).
+2026](https://www.w3.org/TR/2026/WD-lws10-core-20261203/)), and the editor's
+drafts of 15 December 2026 of the LWS OAuth Profile, the LWS Access Requests and
+Grants and the LWS ODRL Access Profile. The design, and the plan for building
+it, is in [DESIGN.md](DESIGN.md).
 
 | Module | What it does |
 |---|---|
@@ -21,7 +22,23 @@ Profile, and the LWS Access Requests and Grants and LWS ODRL Access Profile. The
 
 ## Status
 
-**Step R5, the editor's drafts of 14 December 2026** (DESIGN.md §10): LWS Core
+**Step R6, the editor's drafts of 15 December 2026** (DESIGN.md §10): the LWS
+OAuth Profile no longer depends on LWS Core (#325). A `401` names its **realm**,
+the storage, whose URI the audience of an access token includes; a client asks
+for a token with the URL it requested as the `resource`, and the site's
+authorization server works out the realm from it, as it still does from the
+storage URI that clients of the earlier drafts send. And the access profile is
+a valid **ODRL profile** (#324): each item of an access request or grant is an
+ODRL `Request` or `Agreement`, with a `uid`, the profile as its `profile`, and
+permissions, each with its `assigner` in a grant; a target is a single resource,
+or the `AssetCollection` of a container and everything in it, narrowed by
+`format` and `type` refinements; right operands are JSON-LD node and value
+objects; documents include the profile's context,
+`https://www.w3.org/ns/lws/odrl/v1`, and the access services conform to
+`https://www.w3.org/TR/lws10-odrl-profile/`. Stored policies, requests and
+grants are rewritten as the profile has them now (`drush updatedb`), and permit
+what they did; documents in the earlier form are refused.
+Before it **step R5, the editor's drafts of 14 December 2026**: LWS Core
 has a section on metadata of its own (#323). Every container and data resource
 has an **auxiliary description resource**, at
 `/lws/{storage}/description/{uuid}`: RDF about it that clients write, in Turtle,
@@ -86,9 +103,9 @@ allow:
 | `GET /lws/{projection}/root/{entity type}/{bundle}/{id}` | With `lws_projection`: an entity a visitor may view, as JSON (`application/json`), in a read-only storage ([Projections](#projections)) |
 | `GET /.well-known/lws-configuration` | The authorization server's metadata (RFC 8414) |
 | `GET /.well-known/oauth-protected-resource/lws/{storage}/…` | The protected resource metadata (RFC 9728) of a URL of a storage: that URL, character for character, and the storage's authorization server, to anyone; the same for every URL of the storage. `404` for one that names no storage |
-| `POST /lws/oauth/token` | Token exchange (RFC 8693): a self-signed credential or an OpenID Connect ID Token for an access token to a storage |
+| `POST /lws/oauth/token` | Token exchange (RFC 8693): a self-signed credential or an OpenID Connect ID Token, and the URL requested, for an access token to its realm, the storage |
 | `GET /lws/oauth/jwks` | The keys that sign access tokens |
-| No token, or a rejected one | `401` with a Bearer challenge whose `resource_metadata` is the URL of the protected resource metadata of the URL requested, a `Link` to the storage, whose URI a token is asked for, and, for a rejected token, `error`. By default also `as_uri` (the authorization server) and `realm` (the storage), for clients of earlier drafts |
+| No token, or a rejected one | `401` with a Bearer challenge whose `realm` is the storage URI, which the audience of a token includes, and whose `resource_metadata` is the URL of the protected resource metadata of the URL requested, a `Link` to the storage, and, for a rejected token, `error`. By default also `as_uri` (the authorization server), for clients of earlier drafts |
 | A valid token, but no policy allows it | `403`, or `404` with `lws.settings:conceal_existence` |
 | Over the storage's quota | `507` |
 | A body larger than the largest content, or than PHP's `post_max_size` for a `POST` | `413`, before any of it is read |
@@ -142,19 +159,25 @@ open question (DESIGN.md §14, Q2).
 ## Sharing
 
 A storage's controllers may do anything in it. Anyone else may do what its
-access policies allow. A policy is an `AccessPolicy` of the ODRL access profile
+access policies allow. A policy is a permission of the ODRL access profile
 ([lws10-odrl-profile](https://w3c.github.io/lws-protocol/lws10-odrl-profile/)):
 
 - **who:** an agent, everyone (`http://xmlns.com/foaf/0.1/Agent`, with or
   without a token) or every authenticated agent
   (`http://www.w3.org/ns/auth/acl#AuthenticatedAgent`);
 - **may:** `read`, `create`, `modify`, `delete`;
-- **in:** resources, where a container includes everything in it at any depth,
-  limited to containers, data resources or both;
-- **if:** constraints on the `client`, the `format`, the `type` and the
-  `dateTime`, which must all hold. What cannot be evaluated does not hold: a
-  container has no format, a resource that does not exist has no format or
-  types, and no request states a `purpose`.
+- **in:** single resources, a container without what it contains, or the
+  `AssetCollection` of a container, everything in it at any depth, which
+  refinements on the `format` and the `type` may narrow, for example to
+  containers or data resources;
+- **if:** constraints on the `client`, the `purpose` and the `dateTime`, which
+  must all hold, as must every refinement. What cannot be evaluated does not
+  hold: a container has no format, a resource that does not exist has no format
+  or types, and no request states a `purpose`.
+
+The form on the access page and `lws:policy:add` take URIs: a container's, which
+ends in a slash, means its asset collection, and *Resources* limits it to
+containers or to data resources.
 
 Listings show each agent only the members it may read. Removing a policy takes
 effect on the next request.
@@ -166,9 +189,13 @@ what is moved into it ([Moving resources](#moving-resources)).
 
 Over LWS, agents ask for access at the storage's `AccessRequestService`, and its
 controllers grant it at its `AccessGrantService`
-([lws10-access](https://w3c.github.io/lws-protocol/lws10-access/)): a grant's
-policies are stored with it, and go when it is revoked. Requests wait on the
-access page, which approves them, granting what they ask, or denies them.
+([lws10-access](https://w3c.github.io/lws-protocol/lws10-access/)): each item of
+their `access` is an ODRL `Request`, or an `Agreement` whose permissions name
+their `assigner`, of the profile, and a grant's permissions are stored with it,
+and go when it is revoked. A policy without a `uid` is given one of its
+document's. Requests wait on the access page, which approves them, granting
+what they ask: each `Request` becomes an `Agreement` granted by the storage's
+controller. Or it denies them.
 
 Policies are managed at `/admin/content/lws/{storage id}/access` by storage
 administrators and by a storage's owner with *Manage own LWS storages*, or with
@@ -177,7 +204,7 @@ Drush:
 ```sh
 drush lws:policy:add alice public --target=https://storage.example/lws/alice/root/public/
 drush lws:policy:add alice https://id.example/bob --action=read --action=create --until=2026-12-31T23:59:59Z
-drush lws:policy:add alice --json=policy.json          # an AccessPolicy object
+drush lws:policy:add alice --json=permission.json      # a permission object of an ODRL policy
 drush lws:policy:list alice
 drush lws:policy:delete alice 3
 ```
@@ -484,17 +511,19 @@ drush lws:projection:sync content    # one
 A storage accepts RFC 9068 access tokens (`typ: at+jwt`, signed with ES256,
 ES384, EdDSA, RS256, RS384, RS512, PS256, PS384 or PS512) from one authorization server: its own, set with
 `lws:storage:create --authorization-server=<id>`, or the site's default. A token
-must name that server as `iss` and include the storage URI in `aud` (LWS OAuth
-Profile §5.2.6); the site's own server issues tokens for the storage alone.
+must name that server as `iss` and include the storage URI, the realm of its
+resources, in `aud` (LWS OAuth Profile §5.2.6); the site's own server issues
+tokens for the storage alone.
 
-Clients find the server from a refusal. A `401` names, in its challenge's
-`resource_metadata`, the protected resource metadata (RFC 9728) of the URL
-requested, at `/.well-known/oauth-protected-resource` followed by that URL's
-path and query, which names the URL and the storage's authorization server;
-its `Link` to the storage gives the URI a client asks a token for. The
-challenge also carries `as_uri` and `realm`, which the drafts before 19 October
-2026 used instead, until *Keep the challenge parameters of earlier drafts* is
-turned off in the authorization settings (`lws_authz.settings:legacy_challenge`).
+Clients find the server from a refusal. A `401` names its `realm`, the storage
+URI, and, in `resource_metadata`, the protected resource metadata (RFC 9728) of
+the URL requested, at `/.well-known/oauth-protected-resource` followed by that
+URL's path and query, which names the URL and the storage's authorization
+server (LWS OAuth Profile §5.2.1). The client asks for a token with the URL it
+requested as the `resource`, and makes sure that the token's `aud` includes the
+realm. The challenge also carries `as_uri`, which the drafts before 19 October
+2026 used, until *Keep the challenge parameter of earlier drafts* is turned off
+in the authorization settings (`lws_authz.settings:legacy_challenge`).
 
 By default that server is the site's own, `local`. Its issuer is the LWS base
 URL without a trailing slash. For a site at the root of its host that is the
@@ -504,7 +533,10 @@ metadata is at `https://host.example/.well-known/lws-configuration/site`
 (RFC 8414 §3.1). Its
 token endpoint exchanges an authentication credential for a token to one of the
 site's storages (LWS OAuth Profile §5.2.5), for 300 seconds by default and
-never longer than the credential lives. It takes self-signed controlled
+never longer than the credential lives. The `resource` is a URL of the storage,
+the one requested, or the storage URI, as clients of the drafts before 15
+December 2026 send; the token's `aud` is the storage URI, the realm. Any other
+`resource` is refused with `invalid_target`. It takes self-signed controlled
 identifier credentials
 ([lws10-authn-ssi-cid](https://w3c.github.io/lws-protocol/lws10-authn-ssi-cid/)):
 a JWT the agent signs itself, whose `kid` names a key of its controlled
@@ -549,7 +581,7 @@ makes a new one, and the old one is published until its tokens have expired.
 Other servers are trusted at *Configuration › Web services › LWS authorization
 servers* or with `lws:as:add`, `lws:as:list` and `lws:as:delete`; the settings
 there choose the default server, the authentication suites, the token
-lifetime, and whether challenges keep `as_uri` and `realm`. A trusted server's
+lifetime, and whether challenges keep `as_uri`. A trusted server's
 signing keys are either pinned (`--jwks=<file>`) or
 fetched from the `jwks_uri` of its metadata at `/.well-known/lws-configuration`,
 cached for an hour and fetched again when a token names an unknown key.

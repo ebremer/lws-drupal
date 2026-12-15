@@ -14,23 +14,25 @@ use Drupal\lws\Agent\RequestingAgent;
 use Drupal\lws\Routing\LwsUrlGenerator;
 use Drupal\lws\Storage\StorageRef;
 use Drupal\lws_authz\Entity\LwsAccessRecordInterface;
+use Drupal\lws_authz\Policy\OdrlProfile;
 use Drupal\lws_authz\Policy\PolicyEvaluator;
 use Drupal\lws_authz\Policy\PolicyStore;
+use Ebremer\Lws\Json\Json;
 use Ebremer\Lws\ResourceType;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Access requests and access grants (lws10-access, DESIGN.md §6.6).
  *
- * A grant becomes one access policy per entry of its "access", in the same
- * transaction, and revoking it deletes them with it: the next request is
- * decided without them. A request changes no access until a controller
- * grants it.
+ * A grant becomes one stored access policy per permission of the Agreements
+ * in its "access", in the same transaction, and revoking it deletes them
+ * with it: the next request is decided without them. A request changes no
+ * access until a controller grants it.
  *
  * Who may see one (lws10-access §10): the storage's controllers, the agent
- * who submitted it, and for a grant the agents its policies name, unless a
- * client constraint of every such policy excludes the agent's client
- * (lws10-odrl-profile §10).
+ * who submitted it, and for a grant the agents its permissions name, unless
+ * a client constraint of every such permission excludes the agent's client
+ * (lws10-odrl-profile §14).
  */
 final class AccessRecords {
 
@@ -52,14 +54,15 @@ final class AccessRecords {
    * @param \Drupal\lws_authz\AccessService\AccessDocument $document
    *   The request, as the parser read it.
    * @param \Drupal\lws\Agent\RequestingAgent $agent
-   *   The agent, who must be every policy's assignee.
+   *   The agent, who must be every permission's assignee
+   *   (lws10-odrl-profile §13).
    *
    * @throws \Drupal\lws_authz\AccessService\AccessDeniedException
    *   When the request asks access for another agent.
    */
   public function submitRequest(StorageRef $storage, AccessDocument $document, RequestingAgent $agent): LwsAccessRecordInterface {
     if ($document->assignees() !== [(string) $agent->subject]) {
-      throw new AccessDeniedException('An agent may request access only for itself: every policy\'s "assignee" must be ' . $agent->subject . '.');
+      throw new AccessDeniedException('An agent may request access only for itself: every permission\'s "assignee" must be ' . $agent->subject . '.');
     }
     $record = $this->store($storage, $document, $agent, 0);
     $this->events->dispatch(new AccessRecordEvent($record, $storage, $this->uri($storage, $record)), AccessRecordEvent::CREATED);
@@ -84,8 +87,8 @@ final class AccessRecords {
     $transaction = $this->database->startTransaction();
     try {
       $record = $this->store($storage, $document, $agent, $uid);
-      foreach ($document->policies as $policy) {
-        $this->policies->add($storage, $policy, self::source($record), $uid);
+      foreach ($document->permissions as $permission) {
+        $this->policies->add($storage, $permission, self::source($record), $uid);
       }
     }
     catch (\Throwable $e) {
@@ -101,7 +104,12 @@ final class AccessRecords {
   /**
    * Grants what a request asks for, and settles the request.
    *
-   * The grant names the request's inbox, so that the agent hears of it.
+   * Each Request in its "access" becomes an Agreement, with a "uid" of the
+   * grant's, whose permissions name their assigner (lws10-odrl-profile §7):
+   * the one the request names, if it is a controller of the storage, or else
+   * the storage's first controller, or the storage itself when it has none
+   * (DESIGN.md §12). The grant names the request's inbox, so that the agent
+   * hears of it.
    *
    * @param \Drupal\lws\Storage\StorageRef $storage
    *   The storage.
@@ -116,11 +124,12 @@ final class AccessRecords {
    */
   public function approve(StorageRef $storage, LwsAccessRecordInterface $request, int $uid): LwsAccessRecordInterface {
     $submitted = $request->getDocument();
+    $access = $submitted['access'] ?? NULL;
     $grant = [
       '@context' => $submitted['@context'] ?? NULL,
       'type' => [ResourceType::ACCESS_GRANT],
       'storage' => $storage->uri,
-      'access' => $submitted['access'] ?? NULL,
+      'access' => is_array($access) ? array_map(fn (mixed $policy): mixed => $this->agreement($storage, $policy), $access) : NULL,
     ];
     if ($request->getInbox() !== NULL) {
       $grant['inbox'] = $request->getInbox();
@@ -129,6 +138,45 @@ final class AccessRecords {
     $record = $this->grant($storage, $document, NULL, $uid, $request);
     $this->delete($storage, $request);
     return $record;
+  }
+
+  /**
+   * The Agreement that grants what a Request of an access request asks.
+   *
+   * @param \Drupal\lws\Storage\StorageRef $storage
+   *   The storage.
+   * @param mixed $policy
+   *   The Request; anything else is left for the parser to refuse.
+   */
+  private function agreement(StorageRef $storage, mixed $policy): mixed {
+    if (!is_array($policy) || array_is_list($policy)) {
+      return $policy;
+    }
+    $types = is_array($policy['type'] ?? NULL) ? $policy['type'] : [$policy['type'] ?? NULL];
+    $policy['type'] = array_values(array_map(static fn (mixed $type): mixed => OdrlProfile::isType($type, OdrlProfile::REQUEST) ? OdrlProfile::AGREEMENT : $type, $types));
+    unset($policy['uid']);
+    $permissions = $policy['permission'] ?? NULL;
+    $permissions = Json::members($permissions) !== NULL ? [$permissions] : $permissions;
+    if (is_array($permissions) && array_is_list($permissions)) {
+      foreach ($permissions as $i => $permission) {
+        if (is_array($permission) && !array_is_list($permission)) {
+          $requested = $permission['assigner'] ?? NULL;
+          $assigner = in_array($requested, $storage->controllers, TRUE) ? $requested : ($storage->controllers[0] ?? $storage->uri);
+          unset($permission['assigner']);
+          // Before the assignee, as the profile's examples have it.
+          $members = [];
+          foreach ($permission as $name => $value) {
+            if ($name === 'assignee') {
+              $members['assigner'] = $assigner;
+            }
+            $members[$name] = $value;
+          }
+          $permissions[$i] = $members + ['assigner' => $assigner];
+        }
+      }
+      $policy['permission'] = $permissions;
+    }
+    return $policy;
   }
 
   /**
@@ -229,12 +277,12 @@ final class AccessRecords {
       return FALSE;
     }
     // A grant that names the agent through a client it does not use is
-    // withheld from it (lws10-odrl-profile §10).
+    // withheld from it (lws10-odrl-profile §14).
     $context = new ResourceContext($storage, $storage->uri, [], TRUE);
     $now = $this->time->getRequestTime();
-    foreach ($this->policies->forSource(self::source($record)) as $policy) {
-      $clients = array_values(array_filter($policy->constraints, static fn ($constraint): bool => $constraint->leftOperand === 'client'));
-      if ($policy->assignee === $agent->subject && PolicyEvaluator::holds($clients, Action::Read, $agent, $context, $now)) {
+    foreach ($this->policies->forSource(self::source($record)) as $permission) {
+      $clients = array_values(array_filter($permission->constraints, static fn ($constraint): bool => $constraint->leftOperand === 'client'));
+      if ($permission->assignee === $agent->subject && PolicyEvaluator::holds($clients, Action::Read, $agent, $context, $now)) {
         return TRUE;
       }
     }
@@ -300,7 +348,7 @@ final class AccessRecords {
     assert($record instanceof LwsAccessRecordInterface);
     $uuid = (string) $record->uuid();
     $service = $document->kind === LwsAccessRecordInterface::GRANT ? 'grants' : 'requests';
-    $served = ['id' => $this->urls->accessUri($storage->slug, $service, $uuid)] + $document->document;
+    $served = $document->identified($this->urls->accessUri($storage->slug, $service, $uuid));
     $record->set('document', json_encode($served, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     $record->save();
     return $record;

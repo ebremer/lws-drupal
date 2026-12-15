@@ -7,10 +7,11 @@ namespace Drupal\lws\Access;
 /**
  * What a write would make of a resource, as far as the request says.
  *
- * Access policies may limit an action to resources of some formats or types
- * (lws10-odrl-profile §8). A request that creates a resource, or that changes
- * the format or types of one, must satisfy them for what the resource
- * becomes, which only the request tells.
+ * Access policies may limit an action to resources of some formats or types,
+ * by the refinements of an asset collection (lws10-odrl-profile §10). A
+ * request that creates a resource, or that changes the format or types of
+ * one, must satisfy them for what the resource becomes, which only the
+ * request tells.
  */
 final class ResourceChange {
 

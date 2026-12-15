@@ -12,10 +12,10 @@ use Symfony\Component\HttpFoundation\Request;
  * The authentication provider of lws_authz keeps it on the request. It never
  * rejects a request itself: access checks read the outcome after routing, and
  * LwsExceptionSubscriber turns a refusal into a 401 from what is recorded
- * here: the storage the request addresses, which the 401 links to and which
- * a client asks a token for, and whether the storage has an authorization
- * server whose protected resource metadata the challenge can name (LWS OAuth
- * Profile, Authorization Server Discovery).
+ * here: the storage the request addresses, which the 401 links to and names
+ * as its realm, the audience of the tokens a client asks for, and whether the
+ * storage has an authorization server whose protected resource metadata the
+ * challenge can name (LWS OAuth Profile §5.2.1).
  */
 final class Authentication {
 
@@ -34,14 +34,14 @@ final class Authentication {
    * @param string|null $errorDescription
    *   For a rejected token, why, in words safe to show the client.
    * @param string|null $storageUri
-   *   The URI of the storage the request addresses, which the audience of
-   *   its tokens must include.
+   *   The URI of the storage the request addresses: the realm URI of a 401,
+   *   which the audience of its tokens must include.
    * @param string|null $issuer
    *   The issuer of the authorization server that issues tokens for the
    *   storage.
    * @param bool $legacyChallenge
-   *   Whether a 401 challenge also carries "as_uri" and "realm", for clients
-   *   of the drafts before 19 October 2026.
+   *   Whether a 401 challenge also carries "as_uri", for clients of the
+   *   drafts before 19 October 2026.
    */
   private function __construct(
     public readonly RequestingAgent $agent,
@@ -60,7 +60,7 @@ final class Authentication {
    * @param string|null $issuer
    *   The authorization server for the storage.
    * @param bool $legacyChallenge
-   *   Whether a challenge also carries "as_uri" and "realm".
+   *   Whether a challenge also carries "as_uri".
    */
   public static function anonymous(?string $storageUri = NULL, ?string $issuer = NULL, bool $legacyChallenge = FALSE): self {
     return new self(RequestingAgent::anonymous(), storageUri: $storageUri, issuer: $issuer, legacyChallenge: $legacyChallenge);
@@ -85,7 +85,7 @@ final class Authentication {
    * @param string|null $issuer
    *   The authorization server for the storage.
    * @param bool $legacyChallenge
-   *   Whether a challenge also carries "as_uri" and "realm".
+   *   Whether a challenge also carries "as_uri".
    */
   public static function failed(string $error, string $description, ?string $storageUri = NULL, ?string $issuer = NULL, bool $legacyChallenge = FALSE): self {
     return new self(RequestingAgent::anonymous(), $error, $description, $storageUri, $issuer, $legacyChallenge);

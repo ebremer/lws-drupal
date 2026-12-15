@@ -12,7 +12,7 @@ use Drupal\lws\Access\Decision;
 use Drupal\lws\Access\ResourceContext;
 use Drupal\lws\Agent\RequestingAgent;
 use Drupal\lws\Storage\StorageRef;
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_authz\Policy\PolicyEvaluator;
 use Drupal\lws_authz\Policy\PolicyStore;
 
@@ -70,7 +70,7 @@ final class PolicyAccessDecision implements AccessDecisionInterface {
     }
     $readers = array_values(array_filter(
       $this->policies->forAssignees($storage->id, self::assignees($agent)),
-      static fn (AccessPolicy $policy): bool => in_array(Action::Read->value, $policy->actions, TRUE),
+      static fn (Permission $permission): bool => in_array(Action::Read->value, $permission->actions, TRUE),
     ));
     return new PolicyAccessScope($agent, $storage, $readers, $this->time->getRequestTime(), FALSE);
   }
@@ -84,8 +84,8 @@ final class PolicyAccessDecision implements AccessDecisionInterface {
    */
   private static function assignees(RequestingAgent $agent): array {
     return $agent->isAuthenticated()
-      ? [AccessPolicy::PUBLIC, AccessPolicy::AUTHENTICATED, (string) $agent->subject, ...$agent->groups]
-      : [AccessPolicy::PUBLIC];
+      ? [Permission::PUBLIC, Permission::AUTHENTICATED, (string) $agent->subject, ...$agent->groups]
+      : [Permission::PUBLIC];
   }
 
   /**

@@ -12,8 +12,8 @@
 
 declare(strict_types=1);
 
-use Drupal\lws_authz\Policy\AccessPolicy;
 use Drupal\lws_authz\Policy\Constraint;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
 use Drupal\lws_storage\Entity\LwsStorageInterface;
 
@@ -48,9 +48,9 @@ $ref = \Drupal::service('lws_storage.storage_registry')->ref($storage);
 $policies = \Drupal::service('lws_authz.policy_store');
 if ($policies->forAssignees((int) $storage->id(), ['https://id.example/viewer']) === []) {
   $parser = \Drupal::service('lws_authz.policy_parser');
-  $policies->add($ref, $parser->parse(AccessPolicy::document('https://id.example/viewer', ['read'], 'Container', [$ref->uri . 'root/']), $ref));
-  $text = AccessPolicy::document('https://id.example/viewer', ['read'], 'DataResource', [$ref->uri . 'root/']);
-  $text['constraint'] = [(new Constraint('format', 'eq', 'text/plain'))->toJson()];
+  $policies->add($ref, $parser->parse(Permission::document('https://id.example/viewer', ['read'], 'Container', [$ref->uri . 'root/']), $ref));
+  $text = Permission::document('https://id.example/viewer', ['read'], 'DataResource', [$ref->uri . 'root/']);
+  $text['target'][0]['refinement'][] = (new Constraint('format', 'eq', 'text/plain'))->toJson();
   $policies->add($ref, $parser->parse($text, $ref));
 }
 printf("%sbig/ holds %d members.\n", $ref->uri . 'root/', $count());

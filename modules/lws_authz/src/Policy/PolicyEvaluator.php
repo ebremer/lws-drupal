@@ -10,29 +10,38 @@ use Drupal\lws\Agent\RequestingAgent;
 use Ebremer\Lws\ResourceType;
 
 /**
- * Whether an access policy permits an action (DESIGN.md §6.5).
+ * Whether a permission permits an action (DESIGN.md §6.5).
  *
- * A policy permits an action on a resource when:
+ * A permission (lws10-odrl-profile §4.4) permits an action on a resource
+ * when:
  *
  * - the action is one of its actions;
  * - its assignee is the agent, the public, or, for an authenticated agent,
  *   every authenticated agent or a group the agent is in;
- * - its target matches: the resource is of its target type (any, for
- *   StorageResource), and one of its target values is the resource, a
- *   container above it, or the storage (D6). A container may be named with
- *   or without its trailing slash. Create is judged on the container the
- *   resource is created in;
- * - all its constraints hold.
+ * - one of its targets covers the resource (§8): a single resource that is
+ *   it, or the asset collection of a container that is it or above it, of
+ *   whose refinements the resource satisfies all (§10). Create is judged on
+ *   the container the resource is created in, and the refinements on the
+ *   resource it creates;
+ * - all its constraints hold (§9).
  *
- * Constraints fail closed: what cannot be evaluated does not hold. So a
- * format constraint never holds for a container, which has no format, nor a
- * format or type constraint for a resource that does not exist, whose
- * format and types are unknown. A purpose constraint never holds, as no
- * request states a purpose (D7). For Create, format and type are those of
- * the new resource; a modification must satisfy them both before and after,
- * and cannot satisfy a type constraint when its outcome is unknown.
+ * Constraints and refinements fail closed: what cannot be evaluated does not
+ * hold. So a format refinement never holds for a container, which has no
+ * format, nor a format or type refinement for a resource that does not
+ * exist, whose format and types are unknown. A purpose constraint never
+ * holds, as no request states a purpose (D7). For Create, format and type
+ * are those of the new resource; a modification must satisfy them both
+ * before and after, and when its outcome is unknown, satisfies a type
+ * refinement only by the LWS class it keeps. Permissions stored before 15
+ * December 2026 may still have format and type constraints, which hold as
+ * refinements of every target would.
  */
 final class PolicyEvaluator {
+
+  /**
+   * The operators of a type test that hold for more types if for some.
+   */
+  private const INCLUDES = ['eq', 'isAnyOf', 'isAllOf'];
 
   /**
    * An XML Schema dateTime with a time zone.
@@ -40,50 +49,32 @@ final class PolicyEvaluator {
   private const DATE_TIME = '/^-?\d{4,}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/';
 
   /**
-   * Whether a policy permits an action.
+   * Whether a permission permits an action.
    */
-  public static function permits(AccessPolicy $policy, Action $action, RequestingAgent $agent, ResourceContext $resource, int $now): bool {
-    return in_array($action->value, $policy->actions, TRUE)
-      && self::assigned($policy, $agent)
-      && self::targets($policy, $resource)
-      && self::holds($policy->constraints, $action, $agent, $resource, $now);
+  public static function permits(Permission $permission, Action $action, RequestingAgent $agent, ResourceContext $resource, int $now): bool {
+    return in_array($action->value, $permission->actions, TRUE)
+      && self::assigned($permission, $agent)
+      && self::targets($permission, $action, $agent, $resource, $now)
+      && self::holds($permission->constraints, $action, $agent, $resource, $now);
   }
 
   /**
-   * Whether a policy is for an agent.
+   * Whether a permission is for an agent.
    */
-  public static function assigned(AccessPolicy $policy, RequestingAgent $agent): bool {
-    if ($policy->assignee === AccessPolicy::PUBLIC) {
+  public static function assigned(Permission $permission, RequestingAgent $agent): bool {
+    if ($permission->assignee === Permission::PUBLIC) {
       return TRUE;
     }
-    $assignees = [AccessPolicy::AUTHENTICATED, $agent->subject, ...$agent->groups];
-    return $agent->isAuthenticated() && in_array($policy->assignee, $assignees, TRUE);
+    $assignees = [Permission::AUTHENTICATED, $agent->subject, ...$agent->groups];
+    return $agent->isAuthenticated() && in_array($permission->assignee, $assignees, TRUE);
   }
 
   /**
-   * Whether a policy's target matches a resource.
+   * Whether a permission's targets cover a resource, refinements and all.
    */
-  public static function targets(AccessPolicy $policy, ResourceContext $resource): bool {
-    $kind = match ($policy->targetType) {
-      ResourceType::STORAGE_RESOURCE => TRUE,
-      ResourceType::CONTAINER => $resource->container,
-      ResourceType::DATA_RESOURCE => !$resource->container,
-      default => FALSE,
-    };
-    return $kind && self::covers($policy, $resource);
-  }
-
-  /**
-   * Whether a policy's target values name a resource, or a container above.
-   *
-   * URIs are compared exactly: "notes" and "notes/" are two resources, which
-   * may both exist, so a policy on the one never covers the other, nor what
-   * is in it.
-   */
-  public static function covers(AccessPolicy $policy, ResourceContext $resource): bool {
-    $scope = [$resource->uri, ...$resource->ancestors, $resource->storage->uri];
-    foreach ($policy->targetValues as $value) {
-      if (in_array($value, $scope, TRUE)) {
+  public static function targets(Permission $permission, Action $action, RequestingAgent $agent, ResourceContext $resource, int $now): bool {
+    foreach ($permission->targets as $target) {
+      if (self::covers($target, $resource) && self::holds($target->refinements, $action, $agent, $resource, $now)) {
         return TRUE;
       }
     }
@@ -91,10 +82,22 @@ final class PolicyEvaluator {
   }
 
   /**
+   * Whether a target names a resource, or for a collection, a container above.
+   *
+   * URIs are compared exactly: "notes" and "notes/" are two resources, which
+   * may both exist, so a target on the one never covers the other, nor what
+   * is in it. A single resource covers neither what a container contains
+   * (§8.1), nor what is created in a data resource, which nothing is.
+   */
+  public static function covers(Target $target, ResourceContext $resource): bool {
+    return $target->uri === $resource->uri || ($target->collection && in_array($target->uri, $resource->ancestors, TRUE));
+  }
+
+  /**
    * Whether all constraints hold.
    *
    * @param list<\Drupal\lws_authz\Policy\Constraint> $constraints
-   *   The constraints.
+   *   The constraints, or the refinements of a target.
    * @param \Drupal\lws\Access\Action $action
    *   The action.
    * @param \Drupal\lws\Agent\RequestingAgent $agent
@@ -113,7 +116,7 @@ final class PolicyEvaluator {
       $holds = match ($constraint->leftOperand) {
         'client' => $agent->client !== NULL && self::compare([$agent->client], $constraint),
         'format' => self::all(self::formats($action, $resource), static fn (string $format): bool => self::compare([$format], $constraint)),
-        'type' => self::all(self::typeSets($action, $resource), static fn (array $types): bool => self::compare(array_values($types), $constraint)),
+        'type' => self::all(self::typeSets($action, $resource), static fn (array $set): bool => ($set['complete'] || in_array($constraint->operator, self::INCLUDES, TRUE)) && self::compare($set['types'], $constraint)),
         'dateTime' => self::compareTime($now, $constraint),
         default => FALSE,
       };
@@ -127,7 +130,8 @@ final class PolicyEvaluator {
   /**
    * Whether a constraint depends on the resource rather than the request.
    *
-   * Others hold for every resource alike.
+   * Refinements do (format and type); constraints hold for every resource
+   * alike, but for those stored before 15 December 2026.
    */
   public static function dependsOnResource(Constraint $constraint): bool {
     return in_array($constraint->leftOperand, ['format', 'type'], TRUE);
@@ -165,19 +169,29 @@ final class PolicyEvaluator {
   /**
    * The sets of types a type constraint must hold for; NULL for one unknown.
    *
-   * @return list<list<string>|null>
+   * A set is complete, or is known to include its types, and perhaps others:
+   * after a linkset write, whose outcome is not known before it is made, a
+   * resource still has its LWS class, which no write changes. A test that
+   * holds for some types holds for more only if it asks that they be
+   * included (INCLUDES).
+   *
+   * @return list<array{types: list<string>, complete: bool}|null>
    *   The sets.
    */
   private static function typeSets(Action $action, ResourceContext $resource): array {
     $change = $resource->change;
     if ($action === Action::Create) {
-      return [$change?->types];
+      return [$change?->types === NULL ? NULL : ['types' => $change->types, 'complete' => TRUE]];
     }
     // A resource always has its LWS class, so it has no types only if it
     // does not exist.
-    $sets = [$resource->types === [] ? NULL : $resource->types];
-    if ($change !== NULL && ($change->types !== NULL || $change->typesUnknown)) {
-      $sets[] = $change->typesUnknown ? NULL : $change->types;
+    $sets = [$resource->types === [] ? NULL : ['types' => $resource->types, 'complete' => TRUE]];
+    if ($change !== NULL && $change->typesUnknown) {
+      $class = $resource->container ? ResourceType::CONTAINER : ResourceType::DATA_RESOURCE;
+      $sets[] = $resource->types === [] ? NULL : ['types' => [$class], 'complete' => FALSE];
+    }
+    elseif ($change?->types !== NULL) {
+      $sets[] = ['types' => $change->types, 'complete' => TRUE];
     }
     return $sets;
   }

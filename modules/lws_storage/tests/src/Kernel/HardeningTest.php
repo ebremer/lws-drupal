@@ -6,7 +6,7 @@ namespace Drupal\Tests\lws_storage\Kernel;
 
 use Drupal\lws\Http\LwsHttpException;
 use Drupal\lws\Http\RequestBody;
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
 use Drupal\lws_storage\Http\JsonPatches;
 use Drupal\lws_storage\Linkset\Linksets;
@@ -86,7 +86,7 @@ final class HardeningTest extends LwsStorageKernelTestBase {
   private function share(string $assignee, array $actions, string $targetType, array $targets): void {
     $storage = $this->container->get('lws_storage.storage_registry')->get('alice');
     $this->assertNotNull($storage);
-    $policy = $this->container->get('lws_authz.policy_parser')->parse(AccessPolicy::document($assignee, $actions, $targetType, $targets), $storage);
+    $policy = $this->container->get('lws_authz.policy_parser')->parse(Permission::document($assignee, $actions, $targetType, $targets), $storage);
     $this->container->get('lws_authz.policy_store')->add($storage, $policy);
   }
 

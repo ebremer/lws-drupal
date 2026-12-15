@@ -68,7 +68,7 @@ final class PolicyDeleteForm extends ConfirmFormBase {
         '@uri' => $this->records->uri($this->storages->ref($this->storage), $this->grant),
       ]);
     }
-    $policy = $this->policy->toAccessPolicy();
+    $policy = $this->policy->toPermission();
     return $this->t('Remove the access of @who to @storage: @actions?', [
       '@who' => StorageAccessController::assignee($policy->assignee),
       '@storage' => (string) $this->storage->label(),

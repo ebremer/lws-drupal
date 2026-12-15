@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Drupal\lws_authz\Entity;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\user\EntityOwnerInterface;
 
 /**
- * A stored access policy of a storage (DESIGN.md §6.5).
+ * A stored access policy of a storage: one permission (DESIGN.md §6.5).
  *
  * Its owner is the Drupal user who made it, if any.
  */
@@ -26,16 +26,16 @@ interface LwsPolicyInterface extends ContentEntityInterface, EntityOwnerInterfac
   public function getSource(): string;
 
   /**
-   * The policy.
+   * The permission.
    */
-  public function toAccessPolicy(): AccessPolicy;
+  public function toPermission(): Permission;
 
   /**
-   * Sets the policy.
+   * Sets the permission.
    *
    * @return $this
    */
-  public function setAccessPolicy(AccessPolicy $policy): static;
+  public function setPermission(Permission $permission): static;
 
   /**
    * The latest time it can permit anything, if a constraint ends it.

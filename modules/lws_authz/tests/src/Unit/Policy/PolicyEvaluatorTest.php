@@ -9,9 +9,10 @@ use Drupal\lws\Access\ResourceChange;
 use Drupal\lws\Access\ResourceContext;
 use Drupal\lws\Agent\RequestingAgent;
 use Drupal\lws\Storage\StorageRef;
-use Drupal\lws_authz\Policy\AccessPolicy;
 use Drupal\lws_authz\Policy\Constraint;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\lws_authz\Policy\PolicyEvaluator;
+use Drupal\lws_authz\Policy\Target;
 use Drupal\Tests\UnitTestCase;
 use Ebremer\Lws\ResourceType;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests access policy evaluation: targets, assignees and constraints.
+ * Tests permission evaluation: targets, assignees, constraints, refinements.
  *
  * Everything that cannot be evaluated must deny.
  */
@@ -69,21 +70,19 @@ final class PolicyEvaluatorTest extends UnitTestCase {
   }
 
   /**
-   * A policy for bob.
+   * A permission for bob.
    *
    * @param list<string> $actions
    *   The actions.
-   * @param string $targetType
-   *   The target type.
-   * @param list<string> $targets
-   *   The target values.
+   * @param list<\Drupal\lws_authz\Policy\Target>|null $targets
+   *   The targets; the asset collection of shared/ by default.
    * @param list<\Drupal\lws_authz\Policy\Constraint> $constraints
    *   The constraints.
    * @param string $assignee
    *   The assignee.
    */
-  private static function policy(array $actions = ['read'], string $targetType = ResourceType::STORAGE_RESOURCE, array $targets = [self::ROOT . 'shared/'], array $constraints = [], string $assignee = self::BOB): AccessPolicy {
-    return new AccessPolicy($actions, $assignee, $targetType, $targets, $constraints);
+  private static function policy(array $actions = ['read'], ?array $targets = NULL, array $constraints = [], string $assignee = self::BOB): Permission {
+    return new Permission($actions, $assignee, $targets ?? [Target::collection(self::ROOT . 'shared/')], $constraints);
   }
 
   /**
@@ -94,52 +93,74 @@ final class PolicyEvaluatorTest extends UnitTestCase {
   }
 
   /**
-   * Tests targets: the matrix of target types, resource kinds and places.
+   * Tests targets: single resources and asset collections, and places.
+   *
+   * @param list<\Drupal\lws_authz\Policy\Target> $targets
+   *   The permission's targets.
+   * @param string $path
+   *   The resource's path below the root container.
+   * @param bool $permits
+   *   Whether it permits reading the resource.
    */
   #[DataProvider('targetProvider')]
-  public function testTargets(string $targetType, string $target, string $path, bool $permits): void {
-    $policy = self::policy(['read'], $targetType, [$target]);
+  public function testTargets(array $targets, string $path, bool $permits): void {
+    $policy = self::policy(['read'], $targets);
     $this->assertSame($permits, PolicyEvaluator::permits($policy, Action::Read, self::bob(), self::resource($path, 'text/plain'), self::NOW));
   }
 
   /**
    * Data provider for testTargets().
    *
-   * @return array<string, array{string, string, string, bool}>
-   *   Target type, target value, the resource's path, whether it permits.
+   * @return array<string, array{list<\Drupal\lws_authz\Policy\Target>, string, bool}>
+   *   The targets, the resource's path, whether it permits.
    */
   public static function targetProvider(): array {
-    $cases = [];
-    $kinds = [
-      'StorageResource' => ResourceType::STORAGE_RESOURCE,
-      'Container' => ResourceType::CONTAINER,
-      'DataResource' => ResourceType::DATA_RESOURCE,
-    ];
-    $places = [
-      // Target, resource, whether the target covers it.
-      'itself (data)' => [self::ROOT . 'shared/a.txt', 'shared/a.txt', TRUE],
-      'itself (container)' => [self::ROOT . 'shared/', 'shared/', TRUE],
+    $asset = static fn (string $path): array => [Target::asset(self::ROOT . $path)];
+    $collection = static fn (string $path, array $refinements = []): array => [Target::collection(self::ROOT . $path, array_values($refinements))];
+    $container = [new Constraint('type', 'eq', ResourceType::CONTAINER)];
+    $data = [new Constraint('type', 'eq', ResourceType::DATA_RESOURCE)];
+    return [
+      // A single resource (lws10-odrl-profile §8.1): itself alone.
+      'asset, itself (data)' => [$asset('shared/a.txt'), 'shared/a.txt', TRUE],
+      'asset, itself (container)' => [$asset('shared/'), 'shared/', TRUE],
+      'asset, not what the container holds' => [$asset('shared/'), 'shared/a.txt', FALSE],
+      'asset, not a container in it' => [$asset('shared/'), 'shared/deep/', FALSE],
       // "shared" and "shared/" are two resources, which may both exist.
-      'a data resource named as the container' => [self::ROOT . 'shared', 'shared/', FALSE],
-      'a data resource named as a container above' => [self::ROOT . 'shared', 'shared/deep/b.txt', FALSE],
-      'a container named as the data resource' => [self::ROOT . 'notes/', 'notes', FALSE],
-      'below the container' => [self::ROOT . 'shared/', 'shared/deep/b.txt', TRUE],
-      'below, a container' => [self::ROOT . 'shared/', 'shared/deep/', TRUE],
-      'the storage' => [self::STORAGE, 'other/c.txt', TRUE],
-      'the root' => [self::ROOT, 'other/', TRUE],
-      'beside' => [self::ROOT . 'shared/', 'private/d.txt', FALSE],
-      'a name that starts the same' => [self::ROOT . 'shared/', 'shared2/e.txt', FALSE],
-      'above' => [self::ROOT . 'shared/a.txt', 'shared/', FALSE],
+      'asset, a data resource named as the container' => [$asset('shared'), 'shared/', FALSE],
+      'asset, a container named as the data resource' => [$asset('notes/'), 'notes', FALSE],
+      'asset, above' => [$asset('shared/a.txt'), 'shared/', FALSE],
+      // The asset collection of a container (§8.2): it, and all below.
+      'collection, the container' => [$collection('shared/'), 'shared/', TRUE],
+      'collection, below' => [$collection('shared/'), 'shared/deep/b.txt', TRUE],
+      'collection, below, a container' => [$collection('shared/'), 'shared/deep/', TRUE],
+      'collection of the root' => [$collection(''), 'other/c.txt', TRUE],
+      'collection of the root, the root' => [$collection(''), '', TRUE],
+      'collection, beside' => [$collection('shared/'), 'private/d.txt', FALSE],
+      'collection, a name that starts the same' => [$collection('shared/'), 'shared2/e.txt', FALSE],
+      'collection, above' => [$collection('shared/deep/'), 'shared/', FALSE],
+      'collection of a data resource named as a container above' => [$collection('shared'), 'shared/deep/b.txt', FALSE],
+      // The storage URI is no container: the parser makes it the root's.
+      'collection of the storage URI' => [[Target::collection(self::STORAGE)], 'other/c.txt', FALSE],
+      // Refinements (§10), evaluated on each member, the container too.
+      'containers in it' => [$collection('shared/', $container), 'shared/deep/', TRUE],
+      'containers in it, the container' => [$collection('shared/', $container), 'shared/', TRUE],
+      'containers in it, not data' => [$collection('shared/', $container), 'shared/a.txt', FALSE],
+      'data in it' => [$collection('shared/', $data), 'shared/deep/b.txt', TRUE],
+      'data in it, not the container' => [$collection('shared/', $data), 'shared/', FALSE],
+      'data in it, not beside' => [$collection('shared/', $data), 'private/d.txt', FALSE],
+      // Several targets: any of them.
+      'several, the first' => [[...$asset('a.txt'), ...$collection('shared/')], 'a.txt', TRUE],
+      'several, the second' => [[...$asset('a.txt'), ...$collection('shared/')], 'shared/b.txt', TRUE],
+      'several, neither' => [[...$asset('a.txt'), ...$collection('shared/')], 'b.txt', FALSE],
+      'several, a refined one and another' => [
+        [...$collection('shared/', $container), ...$asset('shared/a.txt')],
+        'shared/a.txt',
+        TRUE,
+      ],
+      'none' => [[], 'shared/a.txt', FALSE],
+      // As an unreadable stored target is read.
+      'an empty target' => [[Target::asset('')], 'a.txt', FALSE],
     ];
-    foreach ($kinds as $kind => $type) {
-      foreach ($places as $place => [$target, $path, $covers]) {
-        $container = str_ends_with($path, '/');
-        $kindOk = $kind === 'StorageResource' || ($kind === 'Container') === $container;
-        $cases["$kind, $place"] = [$type, $target, $path, $covers && $kindOk];
-      }
-    }
-    $cases['an unknown target type'] = ['https://example.org/Other', self::ROOT, 'a.txt', FALSE];
-    return $cases;
   }
 
   /**
@@ -150,10 +171,10 @@ final class PolicyEvaluatorTest extends UnitTestCase {
     $anonymous = RequestingAgent::anonymous();
     $carol = new RequestingAgent('https://id.example/carol', self::APP, 'https://as.example', 'jti');
     foreach (Action::cases() as $action) {
-      $actions = $action === Action::Control ? AccessPolicy::ACTIONS : [$action->value];
+      $actions = $action === Action::Control ? Permission::ACTIONS : [$action->value];
       $this->assertSame($action !== Action::Control, PolicyEvaluator::permits(self::policy($actions), $action, self::bob(), $resource, self::NOW), $action->value);
       // Every other action.
-      $others = array_values(array_diff(AccessPolicy::ACTIONS, [$action->value]));
+      $others = array_values(array_diff(Permission::ACTIONS, [$action->value]));
       $this->assertFalse(PolicyEvaluator::permits(self::policy($others), $action, self::bob(), $resource, self::NOW), $action->value);
     }
     // Bob's policy is not carol's, nor anonymous'.
@@ -161,8 +182,8 @@ final class PolicyEvaluatorTest extends UnitTestCase {
     $this->assertFalse(PolicyEvaluator::permits(self::policy(), Action::Read, $anonymous, $resource, self::NOW));
     // The public's applies to everyone; every authenticated agent's does not
     // apply to the anonymous.
-    $public = self::policy(assignee: AccessPolicy::PUBLIC);
-    $authenticated = self::policy(assignee: AccessPolicy::AUTHENTICATED);
+    $public = self::policy(assignee: Permission::PUBLIC);
+    $authenticated = self::policy(assignee: Permission::AUTHENTICATED);
     foreach ([self::bob(), $carol, $anonymous] as $agent) {
       $this->assertTrue(PolicyEvaluator::permits($public, Action::Read, $agent, $resource, self::NOW));
       $this->assertSame($agent->isAuthenticated(), PolicyEvaluator::permits($authenticated, Action::Read, $agent, $resource, self::NOW));
@@ -268,15 +289,23 @@ final class PolicyEvaluatorTest extends UnitTestCase {
   }
 
   /**
-   * Tests that all constraints must hold.
+   * Tests that all constraints and all refinements must hold.
+   *
+   * A format constraint, as a policy stored before 15 December 2026 may
+   * have, holds as a refinement would.
    */
   public function testAllConstraints(): void {
     $png = self::resource('shared/a.png', 'image/png');
     $client = new Constraint('client', 'eq', self::APP);
+    $other = new Constraint('client', 'eq', 'https://other.example/id');
     $format = new Constraint('format', 'eq', 'image/png');
     $wrong = new Constraint('format', 'eq', 'image/jpeg');
+    $refined = static fn (Constraint ...$refinements): array => [Target::collection(self::ROOT . 'shared/', array_values($refinements))];
     $this->assertTrue(PolicyEvaluator::permits(self::policy(constraints: [$client, $format]), Action::Read, self::bob(), $png, self::NOW));
     $this->assertFalse(PolicyEvaluator::permits(self::policy(constraints: [$client, $wrong]), Action::Read, self::bob(), $png, self::NOW));
+    $this->assertTrue(PolicyEvaluator::permits(self::policy(['read'], $refined($format), [$client]), Action::Read, self::bob(), $png, self::NOW));
+    $this->assertFalse(PolicyEvaluator::permits(self::policy(['read'], $refined($format), [$other]), Action::Read, self::bob(), $png, self::NOW));
+    $this->assertFalse(PolicyEvaluator::permits(self::policy(['read'], $refined($format, $wrong), [$client]), Action::Read, self::bob(), $png, self::NOW));
   }
 
   /**
@@ -298,10 +327,20 @@ final class PolicyEvaluatorTest extends UnitTestCase {
     $this->assertFalse(PolicyEvaluator::holds([$isPhoto], Action::Create, $bob, $newText, self::NOW));
     $this->assertFalse(PolicyEvaluator::holds([$png], Action::Create, $bob, $newFolder, self::NOW));
     $this->assertFalse(PolicyEvaluator::holds([$png], Action::Create, $bob, $folder, self::NOW));
-    // Create is judged on the container.
-    $created = self::policy(['create'], ResourceType::CONTAINER, [self::ROOT . 'shared/']);
-    $this->assertTrue(PolicyEvaluator::permits($created, Action::Create, $bob, $newText, self::NOW));
-    $this->assertFalse(PolicyEvaluator::permits(self::policy(['create'], ResourceType::DATA_RESOURCE), Action::Create, $bob, $newText, self::NOW));
+    // Create is judged on the container, and the refinements of an asset
+    // collection on what it creates (lws10-odrl-profile §5, §10): a single
+    // container lets resources be created in it directly; a collection, in
+    // it or any container below.
+    $this->assertTrue(PolicyEvaluator::permits(self::policy(['create'], [Target::asset(self::ROOT . 'shared/')]), Action::Create, $bob, $newText, self::NOW));
+    $this->assertFalse(PolicyEvaluator::permits(self::policy(['create'], [Target::asset(self::ROOT)]), Action::Create, $bob, $newText, self::NOW));
+    $this->assertTrue(PolicyEvaluator::permits(self::policy(['create'], [Target::collection(self::ROOT)]), Action::Create, $bob, $newText, self::NOW));
+    $this->assertFalse(PolicyEvaluator::permits(self::policy(['create'], [Target::asset(self::ROOT . 'shared/a.txt')]), Action::Create, $bob, $newText, self::NOW));
+    $folders = [Target::collection(self::ROOT, [new Constraint('type', 'eq', ResourceType::CONTAINER)])];
+    $this->assertTrue(PolicyEvaluator::permits(self::policy(['create'], $folders), Action::Create, $bob, $newFolder, self::NOW));
+    $this->assertFalse(PolicyEvaluator::permits(self::policy(['create'], $folders), Action::Create, $bob, $newText, self::NOW));
+    $pngs = [Target::collection(self::ROOT, [$png])];
+    $this->assertTrue(PolicyEvaluator::permits(self::policy(['create'], $pngs), Action::Create, $bob, $newPng, self::NOW));
+    $this->assertFalse(PolicyEvaluator::permits(self::policy(['create'], $pngs), Action::Create, $bob, $newText, self::NOW));
 
     // Modify: before and after.
     $existing = self::resource('shared/a.png', 'image/png', [$photo]);
@@ -311,9 +350,19 @@ final class PolicyEvaluatorTest extends UnitTestCase {
     $this->assertFalse(PolicyEvaluator::holds([$isPhoto], Action::Modify, $bob, $existing->withChange(new ResourceChange(types: [ResourceType::DATA_RESOURCE])), self::NOW));
     $stillPhoto = $existing->withChange(new ResourceChange(types: [ResourceType::DATA_RESOURCE, $photo]));
     $this->assertTrue(PolicyEvaluator::holds([$isPhoto], Action::Modify, $bob, $stillPhoto, self::NOW));
-    // A linkset write, whose outcome is not known.
-    $this->assertFalse(PolicyEvaluator::holds([$isPhoto], Action::Modify, $bob, $existing->withChange(new ResourceChange(typesUnknown: TRUE)), self::NOW));
-    $this->assertTrue(PolicyEvaluator::holds([$png], Action::Modify, $bob, $existing->withChange(new ResourceChange(typesUnknown: TRUE)), self::NOW));
+    // A linkset write, whose outcome is not known but for the LWS class.
+    $unknown = $existing->withChange(new ResourceChange(typesUnknown: TRUE));
+    $this->assertFalse(PolicyEvaluator::holds([$isPhoto], Action::Modify, $bob, $unknown, self::NOW));
+    $this->assertTrue(PolicyEvaluator::holds([$png], Action::Modify, $bob, $unknown, self::NOW));
+    $this->assertTrue(PolicyEvaluator::holds([new Constraint('type', 'eq', ResourceType::DATA_RESOURCE)], Action::Modify, $bob, $unknown, self::NOW));
+    $either = new Constraint('type', 'isAnyOf', [ResourceType::CONTAINER, ResourceType::DATA_RESOURCE]);
+    $this->assertTrue(PolicyEvaluator::holds([$either], Action::Modify, $bob, $unknown, self::NOW));
+    $this->assertFalse(PolicyEvaluator::holds([new Constraint('type', 'eq', ResourceType::CONTAINER)], Action::Modify, $bob, $unknown, self::NOW));
+    $this->assertFalse(PolicyEvaluator::holds([new Constraint('type', 'isAllOf', [ResourceType::DATA_RESOURCE, $photo])], Action::Modify, $bob, $unknown, self::NOW));
+    // It might make the resource a song.
+    $this->assertFalse(PolicyEvaluator::holds([new Constraint('type', 'isNoneOf', ['https://type.example/Song'])], Action::Modify, $bob, $unknown, self::NOW));
+    // Of a resource that does not exist, nothing is known.
+    $this->assertFalse(PolicyEvaluator::holds([new Constraint('type', 'eq', ResourceType::DATA_RESOURCE)], Action::Modify, $bob, self::resource('shared/missing', NULL, NULL)->withChange(new ResourceChange(typesUnknown: TRUE)), self::NOW));
   }
 
   /**

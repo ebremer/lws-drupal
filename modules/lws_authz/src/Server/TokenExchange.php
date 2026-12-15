@@ -8,6 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Uuid\UuidInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Flood\FloodInterface;
+use Drupal\lws\Routing\LwsArea;
 use Drupal\lws\Routing\LwsUrlGenerator;
 use Drupal\lws\Routing\LwsUrlParser;
 use Drupal\lws\Storage\StorageRef;
@@ -26,20 +27,22 @@ use Psr\Log\LoggerInterface;
  * OAuth 2.0 Token Exchange at this site's authorization server.
  *
  * LWS OAuth Profile §5.2.5, RFC 8693. A client presents an authentication
- * credential as the subject token, and a storage as the resource, and
- * receives an RFC 9068 access token for that storage. The steps, stopping at
- * the first error:
+ * credential as the subject token, and as the resource (RFC 8707) the URL it
+ * requested, whose 401 named the realm, and receives an RFC 9068 access token
+ * for that realm. The steps, stopping at the first error:
  *
  * 1. the grant type is token exchange (else unsupported_grant_type);
  * 2. resource, subject_token and subject_token_type are present;
- * 3. the resource is the URI of a storage of this site that trusts this
- *    authorization server, which a 401 links to (else invalid_target): not
- *    the URL of a resource in it, which protected resource metadata names;
+ * 3. the resource is a URL in the URL space of a storage of this site that
+ *    trusts this authorization server (else invalid_target): the realm of
+ *    every such URL is the storage, whose URI the 401 names as its realm.
+ *    The storage URI itself, with or without its slash, is such a URL, which
+ *    clients of the drafts before 15 December 2026 send;
  * 4. an enabled authentication suite takes the subject token type, and
  *    validates the credential;
- * 5. an access token is minted: "aud" the resource as given, "sub" and
- *    "client_id" from the credential, and a lifetime of the configured one at
- *    most, never outliving the credential.
+ * 5. an access token is minted: "aud" the realm URI, "sub" and "client_id"
+ *    from the credential, and a lifetime of the configured one at most,
+ *    never outliving the credential.
  *
  * Requests are rate-limited per client address, and issued tokens per
  * subject, through flood control. Subject tokens are never logged; a hash
@@ -129,7 +132,7 @@ final class TokenExchange {
     }
     $resource = $parameters['resource'] ?? '';
     if ($resource === '') {
-      throw OAuthError::invalidRequest('resource is required: the URI of the storage, as the Link header of its 401 names it.');
+      throw OAuthError::invalidRequest('resource is required: the URL requested, whose 401 named its realm.');
     }
     $subjectToken = $parameters['subject_token'] ?? '';
     $subjectTokenType = $parameters['subject_token_type'] ?? '';
@@ -146,12 +149,12 @@ final class TokenExchange {
       throw new OAuthError(503, 'temporarily_unavailable', 'This authorization server has no signing key directory.');
     }
 
-    $storage = $this->storage($resource);
+    $storage = $this->realm($resource);
     if ($storage === NULL || $this->servers->forStorage($storage)?->id() !== LocalAuthorizationServer::ID) {
-      throw new OAuthError(400, 'invalid_target', 'The resource is not a storage this authorization server issues tokens for.');
+      throw new OAuthError(400, 'invalid_target', 'The resource does not belong to a realm this authorization server issues tokens for.');
     }
     if (isset($parameters['audience']) && !in_array($parameters['audience'], [$storage->uri, rtrim($storage->uri, '/')], TRUE)) {
-      throw new OAuthError(400, 'invalid_target', 'The audience must be the storage the resource names.');
+      throw new OAuthError(400, 'invalid_target', 'The audience must be the realm of the resource, ' . $storage->uri . '.');
     }
 
     $suite = $this->suites->forTokenType($subjectTokenType)
@@ -185,7 +188,7 @@ final class TokenExchange {
       'iss' => $this->server->getIssuer(),
       'sub' => $credential->subject,
       'client_id' => $credential->client,
-      'aud' => $resource,
+      'aud' => $storage->uri,
       'iat' => $now,
       'exp' => $expires,
       'jti' => $this->uuid->generate(),
@@ -195,19 +198,28 @@ final class TokenExchange {
   }
 
   /**
-   * The storage of this site a resource URI names, with or without its slash.
+   * The storage of this site whose realm a URL belongs to, if any.
+   *
+   * The realm of a storage is its URL space: the storage URI and every URL
+   * below it where the storage serves something, or could (a resource that
+   * does not exist, say), a query allowed (RFC 8707 §2). Not a fragment, a
+   * malformed path, such as one with a dot segment, nor a path where nothing
+   * can be, which a request gets a 404 for, not a 401. The storage URI
+   * without its slash names it too.
    */
-  private function storage(string $resource): ?StorageRef {
-    $prefix = $this->urls->baseUrl() . $this->parser->prefix() . '/';
-    if ($this->storages === NULL || !str_starts_with($resource, $prefix)) {
+  private function realm(string $resource): ?StorageRef {
+    $base = $this->urls->baseUrl();
+    if ($this->storages === NULL || !str_starts_with($resource, $base . '/') || preg_match('/[\s#]/', $resource) === 1) {
       return NULL;
     }
-    $slug = rtrim(substr($resource, strlen($prefix)), '/');
+    $path = explode('?', substr($resource, strlen($base)), 2)[0];
+    $prefix = $this->parser->prefix() . '/';
+    $slug = str_starts_with($path, $prefix) ? substr($path, strlen($prefix)) : '';
     if (preg_match(LwsUrlParser::SLUG, $slug) !== 1 || in_array($slug, LwsUrlParser::RESERVED, TRUE)) {
-      return NULL;
+      $target = $this->parser->parse($path);
+      $slug = $target !== NULL && !in_array($target->area, [LwsArea::Unknown, LwsArea::Malformed], TRUE) ? $target->storage : NULL;
     }
-    $storage = $this->storages->get($slug);
-    return $storage !== NULL && in_array($resource, [$storage->uri, rtrim($storage->uri, '/')], TRUE) ? $storage : NULL;
+    return $slug === NULL ? NULL : $this->storages->get($slug);
   }
 
 }

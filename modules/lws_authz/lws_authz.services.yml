@@ -119,6 +119,6 @@ services:
       - { name: lws.storage_service, priority: 100 }
 
   lws_authz.policy_parser:
-    class: Drupal\lws_authz\Policy\AccessPolicyParser
+    class: Drupal\lws_authz\Policy\PolicyParser
     arguments: ['@lws.url_parser', '@lws.url_generator']
-  Drupal\lws_authz\Policy\AccessPolicyParser: '@lws_authz.policy_parser'
+  Drupal\lws_authz\Policy\PolicyParser: '@lws_authz.policy_parser'

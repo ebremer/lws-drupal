@@ -7,6 +7,7 @@ namespace Drupal\Tests\lws_notify\Kernel;
 use Drupal\Core\Logger\RfcLoggerTrait;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\lws\Outbound\HostResolverInterface;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\Tests\lws_storage\Kernel\LwsStorageKernelTestBase;
 use Ebremer\Lws\Model\StorageDescription;
 use Ebremer\Lws\Notification\VerifiedNotification;
@@ -258,24 +259,17 @@ abstract class NotifyKernelTestBase extends LwsStorageKernelTestBase {
    *   The agent.
    * @param list<string> $paths
    *   The resources, as paths under the storage URI.
-   * @param string $targetType
-   *   The target type: StorageResource, Container or DataResource.
+   * @param string $kind
+   *   Which resources in the containers: StorageResource, Container or
+   *   DataResource.
    *
    * @return int
    *   The policy ID.
    */
-  protected function letRead(string $agent, array $paths, string $targetType = 'StorageResource'): int {
+  protected function letRead(string $agent, array $paths, string $kind = 'StorageResource'): int {
     $storage = $this->container->get('lws_storage.storage_registry')->get('alice');
     $this->assertNotNull($storage);
-    $document = [
-      'type' => ['AccessPolicy'],
-      'action' => ['read'],
-      'assignee' => $agent,
-      'target' => [
-        'type' => $targetType,
-        'value' => array_map(static fn (string $path): string => self::STORAGE . $path, $paths),
-      ],
-    ];
+    $document = Permission::document($agent, ['read'], $kind, array_map(static fn (string $path): string => self::STORAGE . $path, $paths));
     $policy = $this->container->get('lws_authz.policy_parser')->parse($document, $storage);
     return (int) $this->container->get('lws_authz.policy_store')->add($storage, $policy)->id();
   }

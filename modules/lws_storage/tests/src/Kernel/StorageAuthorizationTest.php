@@ -79,9 +79,10 @@ final class StorageAuthorizationTest extends LwsStorageKernelTestBase {
     $challenge = $challenges[0];
     $this->assertTrue($challenge->isScheme('Bearer'));
     $this->assertSame(self::BASE . self::METADATA . $this->requested, $challenge->resourceMetadata());
-    // The parameters of earlier drafts, kept by default.
-    $this->assertSame($issuer, $challenge->asUri());
+    // The realm, the storage, whose URI the audience of a token includes.
     $this->assertSame($storage, $challenge->realm());
+    // The parameter of earlier drafts, kept by default.
+    $this->assertSame($issuer, $challenge->asUri());
     $this->assertSame($error, $challenge->error());
     $this->assertContains('<' . $storage . '>; rel="https://www.w3.org/ns/lws#storage"', $response->headers->all('link'));
     return $challenge;
@@ -424,26 +425,28 @@ final class StorageAuthorizationTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests the challenge parameters of the drafts before 19 October 2026.
+   * Tests the challenge parameter of the drafts before 19 October 2026.
    *
-   * They follow resource_metadata by default, and go with
-   * lws_authz.settings:legacy_challenge off.
+   * "as_uri" follows "realm" and "resource_metadata", which the LWS OAuth
+   * Profile requires since 15 December 2026 (§5.2.1), by default, and goes
+   * with lws_authz.settings:legacy_challenge off. "realm", which those drafts
+   * had too, with the same value, stays.
    */
   public function testLegacyChallenge(): void {
     $metadata = self::BASE . self::METADATA . '/lws/alice/root/';
-    $this->assertSame('Bearer resource_metadata="' . $metadata . '", as_uri="' . self::ISSUER . '", realm="' . self::STORAGE . '"', $this->get('/lws/alice/root/')->headers->get('WWW-Authenticate'));
+    $this->assertSame('Bearer realm="' . self::STORAGE . '", resource_metadata="' . $metadata . '", as_uri="' . self::ISSUER . '"', $this->get('/lws/alice/root/')->headers->get('WWW-Authenticate'));
 
     $this->config('lws_authz.settings')->set('legacy_challenge', FALSE)->save();
     $response = $this->get('/lws/alice/root/');
     $this->assertSame(401, $response->getStatusCode());
-    $this->assertSame('Bearer resource_metadata="' . $metadata . '"', $response->headers->get('WWW-Authenticate'));
+    $this->assertSame('Bearer realm="' . self::STORAGE . '", resource_metadata="' . $metadata . '"', $response->headers->get('WWW-Authenticate'));
     $this->assertContains('<' . self::STORAGE . '>; rel="https://www.w3.org/ns/lws#storage"', $response->headers->all('link'));
     $challenge = WwwAuthenticate::parse((string) $this->get('/lws/alice/root/', 'not-a-token')->headers->get('WWW-Authenticate'))[0];
     $this->assertSame($metadata, $challenge->resourceMetadata());
+    $this->assertSame(self::STORAGE, $challenge->realm());
     $this->assertSame('invalid_token', $challenge->error());
     $this->assertNotNull($challenge->errorDescription());
     $this->assertNull($challenge->asUri());
-    $this->assertNull($challenge->realm());
   }
 
   /**

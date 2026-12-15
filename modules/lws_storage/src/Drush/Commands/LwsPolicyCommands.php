@@ -6,9 +6,10 @@ namespace Drupal\lws_storage\Drush\Commands;
 
 use Consolidation\OutputFormatters\StructuredData\RowsOfFields;
 use Drupal\lws\Storage\StorageRef;
-use Drupal\lws_authz\Policy\AccessPolicy;
-use Drupal\lws_authz\Policy\AccessPolicyParser;
+use Drupal\lws_authz\Policy\Permission;
+use Drupal\lws_authz\Policy\PolicyParser;
 use Drupal\lws_authz\Policy\PolicyStore;
+use Drupal\lws_authz\Policy\Target;
 use Drupal\lws_storage\StorageRegistry;
 use Drush\Attributes as CLI;
 use Drush\Commands\AutowireTrait;
@@ -26,7 +27,7 @@ final class LwsPolicyCommands extends DrushCommands {
 
   public function __construct(
     private readonly StorageRegistry $storages,
-    private readonly AccessPolicyParser $parser,
+    private readonly PolicyParser $parser,
     private readonly PolicyStore $policies,
   ) {
     parent::__construct();
@@ -46,11 +47,11 @@ final class LwsPolicyCommands extends DrushCommands {
   #[CLI\Argument(name: 'storage', description: 'The storage slug.')]
   #[CLI\Argument(name: 'assignee', description: 'The agent URI; "public" for everyone, or "authenticated" for every authenticated agent. Not with --json.')]
   #[CLI\Option(name: 'action', description: 'read, create, modify or delete. Repeat for several; read by default.')]
-  #[CLI\Option(name: 'target', description: 'A resource URI; a container includes everything in it. Repeat for several; the root container by default.')]
-  #[CLI\Option(name: 'target-type', description: 'StorageResource (the default), Container or DataResource.')]
+  #[CLI\Option(name: 'target', description: 'A resource URI; a container, whose URI ends in a slash, includes everything in it. Repeat for several; the root container by default.')]
+  #[CLI\Option(name: 'target-type', description: 'Which resources in the containers it covers: StorageResource (all, the default), Container or DataResource.')]
   #[CLI\Option(name: 'until', description: 'An xsd:dateTime with a time zone, after which it permits nothing.')]
   #[CLI\Option(name: 'client', description: 'The client_id of the only client it permits.')]
-  #[CLI\Option(name: 'json', description: 'A file with an AccessPolicy object (lws10-odrl-profile), instead of the other options.')]
+  #[CLI\Option(name: 'json', description: 'A file with a permission object of an ODRL policy (lws10-odrl-profile §4.4), instead of the other options.')]
   #[CLI\Usage(name: 'drush lws:policy:add alice public --target=https://storage.example/lws/alice/root/public/', description: 'Lets everyone read the container public/ of alice and everything in it.')]
   #[CLI\Usage(name: 'drush lws:policy:add alice https://id.example/bob --action=read --action=create --until=2026-12-31T23:59:59Z', description: 'Lets bob read and create in alice until the end of 2026.')]
   public function addPolicy(
@@ -76,11 +77,11 @@ final class LwsPolicyCommands extends DrushCommands {
     else {
       $assignee = match ($assignee) {
         NULL => throw new \InvalidArgumentException(dt('Name the assignee, or give --json.')),
-        'public' => AccessPolicy::PUBLIC,
-        'authenticated' => AccessPolicy::AUTHENTICATED,
+        'public' => Permission::PUBLIC,
+        'authenticated' => Permission::AUTHENTICATED,
         default => $assignee,
       };
-      $document = AccessPolicy::document(
+      $document = Permission::document(
         $assignee,
         array_values((array) ($options['action'] ?: ['read'])),
         (string) ($options['target-type'] ?? 'StorageResource'),
@@ -115,12 +116,12 @@ final class LwsPolicyCommands extends DrushCommands {
   public function listPolicies(string $storage, array $options = ['format' => 'table']): RowsOfFields {
     $rows = [];
     foreach ($this->policies->forStorage($this->storage($storage)->id) as $id => $entity) {
-      $policy = $entity->toAccessPolicy();
+      $policy = $entity->toPermission();
       $rows[$id] = [
         'id' => $id,
         'assignee' => $policy->assignee,
         'actions' => implode(', ', $policy->actions),
-        'target' => substr($policy->targetType, strlen('https://www.w3.org/ns/lws#')) . ': ' . implode(' ', $policy->targetValues),
+        'target' => Json::encode(array_map(static fn (Target $target): string|array => $target->toJson(), $policy->targets)),
         'constraints' => Json::encode(array_map(static fn ($constraint) => $constraint->toJson(), $policy->constraints)),
         'source' => $entity->getSource(),
       ];

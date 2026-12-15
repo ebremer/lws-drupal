@@ -7,7 +7,7 @@ namespace Drupal\Tests\lws_agent_users\Kernel;
 use Drupal\Tests\lws_storage\Kernel\LwsStorageKernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\lws_agent_users\AgentUsers;
-use Drupal\lws_authz\Policy\AccessPolicy;
+use Drupal\lws_authz\Policy\Permission;
 use Drupal\user\UserInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -100,7 +100,7 @@ abstract class AgentUsersKernelTestBase extends LwsStorageKernelTestBase {
   protected function allow(string $assignee, array $actions = ['read']): int {
     $storage = $this->container->get('lws_storage.storage_registry')->get('alice');
     $this->assertNotNull($storage);
-    $policy = $this->container->get('lws_authz.policy_parser')->parse(AccessPolicy::document($assignee, $actions, 'StorageResource', [self::STORAGE]), $storage);
+    $policy = $this->container->get('lws_authz.policy_parser')->parse(Permission::document($assignee, $actions, 'StorageResource', [self::STORAGE]), $storage);
     return (int) $this->container->get('lws_authz.policy_store')->add($storage, $policy)->id();
   }
 
