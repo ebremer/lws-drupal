@@ -1,10 +1,11 @@
 # lws-drupal
 
 Drupal 11 modules that make a Drupal site a [W3C Linked Web Storage (LWS)
-1.0](https://www.w3.org/TR/2026/WD-lws10-core-20261203/) server, following the
-specifications as they stood on 3 December 2026: the core Working Draft of
-3 December 2026, the LWS OAuth Profile, and the LWS Access Requests and Grants
-and LWS ODRL Access Profile. The design, and the plan for building it, is in
+1.0](https://w3c.github.io/lws-protocol/) server, following the specifications
+as they stood on 14 December 2026: the core editor's draft of 14 December 2026
+(after the [Working Draft of 3 December
+2026](https://www.w3.org/TR/2026/WD-lws10-core-20261203/)), the LWS OAuth
+Profile, and the LWS Access Requests and Grants and LWS ODRL Access Profile. The design, and the plan for building it, is in
 [DESIGN.md](DESIGN.md).
 
 | Module | What it does |
@@ -20,7 +21,16 @@ and LWS ODRL Access Profile. The design, and the plan for building it, is in
 
 ## Status
 
-**Step R4, the specifications of 3 December 2026** (DESIGN.md §10): access
+**Step R5, the editor's drafts of 14 December 2026** (DESIGN.md §10): LWS Core
+has a section on metadata of its own (#323). Every container and data resource
+has an **auxiliary description resource**, at
+`/lws/{storage}/description/{uuid}`: RDF about it that clients write, in Turtle,
+the empty graph until they do. Its linkset links it with a `describedby` that the
+server manages, beside `linkset` and the storage, which no client may change;
+the `describedby` links clients had set are kept in the descriptions
+(`drush updatedb`). A linkset may also hold links about other contexts, and
+every read of a resource sends every link of its linkset as a `Link` header.
+Before it **step R4, the specifications of 3 December 2026**: access
 requests and grants, and the ODRL access profile, left the core draft for
 documents of their own,
 [lws10-access](https://w3c.github.io/lws-protocol/lws10-access/) and
@@ -57,9 +67,10 @@ allow:
 | `PUT` a data resource | `204`: its content replaced. There is no create-by-`PUT` |
 | `PATCH` a JSON data resource | `204`: a JSON Patch (`application/json-patch+json`) applied, all or nothing (`409` if a `test` fails) |
 | `DELETE` | `204`. A container that is not empty needs `Depth: infinity` (`409` otherwise) |
-| `GET`, `PUT`, `PATCH /lws/{storage}/meta/{uuid}` | The linkset of a resource (`application/linkset+json`): its parent and types, and the links clients manage. Server-managed links cannot change (`409`), but for `up`: another container there moves the resource, and the answer is `200` with the linkset ([Moving resources](#moving-resources)) |
+| `GET`, `PUT`, `PATCH /lws/{storage}/meta/{uuid}` | The linkset of a resource (`application/linkset+json`): its own links first, the server's (`linkset`, `describedby` to its description, the storage, its parent and types) and those clients manage, then the links clients set about other contexts, each with its `anchor`. Server-managed links cannot change (`409`), but for `up`: another container there moves the resource, and the answer is `200` with the linkset ([Moving resources](#moving-resources)) |
+| `GET`, `PUT /lws/{storage}/description/{uuid}` | The auxiliary description of a resource: RDF about it, in Turtle (`text/turtle`), as a client last wrote it, the empty graph until one does. A `PUT` replaces it with a Turtle document, which must parse (`400`), up to 1 MiB, within the quota; it is neither created nor deleted on its own (`405`). Read and write access to it are those to the resource |
 | `GET`/`HEAD` a former URI of a moved resource | `301` with `Location`, to an agent who may read the resource where it is now; anyone else gets what they would if nothing had moved |
-| `Link` headers on `POST`; with `Prefer: set-linkset`, on `PUT` and `PATCH` | Set the links clients manage, such as types (`rel="type"`) and licenses |
+| `Link` headers on `POST`; with `Prefer: set-linkset`, on `PUT` and `PATCH` | Set the links clients manage, such as types (`rel="type"`) and licenses; server-managed relations, `describedby` among them, are ignored. Every read sends every link of the linkset back as a `Link` header |
 | `If-Match`, `If-None-Match`, `If-(Un)Modified-Since` | `304` or `412` as RFC 9110 says |
 | `POST /lws/{storage}/access/requests/` | An access request (`AccessRequest`, JSON-LD in the LWS profile) for the agent itself |
 | `POST /lws/{storage}/access/grants/` | An access grant, by a controller: its policies take effect at once |
@@ -227,7 +238,7 @@ If-Match: "…"
 ## Notifications
 
 With `lws_notify` enabled, each storage description advertises a
-`NotificationService` that offers `WebhookSubscription`s (LWS Core §9,
+`NotificationService` that offers `WebhookSubscription`s (LWS Core §10,
 [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/)).
 An agent subscribes with a `POST` of its `topic`s, the resources it is about,
 and an `inbox`:
@@ -287,7 +298,7 @@ QUERY /lws/alice/types/search HTTP/1.1
 Content-Type: application/lws-query+json
 
 {"type": [["https://schema.org/Person", "http://xmlns.com/foaf/0.1/Person"], "https://www.w3.org/ns/lws#DataResource"],
- "describedby": ["https://shapes.example/PersonShape"]}
+ "profile": ["https://shapes.example/PersonShape"]}
 ```
 
 - **What is indexed.** Each resource's types, as its `Link` headers and
@@ -307,6 +318,9 @@ Content-Type: application/lws-query+json
 - **Which relations a search may filter on.** `type`, and the descriptive
   relations listed on the *Type index* settings tab: by default `about`,
   `author`, `cite-as`, `describedby`, `license`, `profile` and `related`.
+  Since the drafts of 14 December 2026 `describedby` is the server's, to a
+  resource's auxiliary description, so clients set it no more and a filter on
+  it finds nothing.
   Structural relations, such as `up` or `self`, never. The list is not
   published: a filter on any other relation finds nothing, as one on a target
   nothing declares does.
