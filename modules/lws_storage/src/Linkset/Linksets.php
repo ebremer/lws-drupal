@@ -6,6 +6,7 @@ namespace Drupal\lws_storage\Linkset;
 
 use Drupal\lws\Http\LwsHttpException;
 use Drupal\lws\Http\LwsResponse;
+use Drupal\lws_storage\Description\AuxiliaryDescriptions;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
 use Drupal\lws_storage\Entity\LwsStorageInterface;
 use Drupal\lws_storage\ResourceLinks;
@@ -13,6 +14,7 @@ use Ebremer\Lws\Http\Link;
 use Ebremer\Lws\Http\LinkHeader;
 use Ebremer\Lws\Json\Json;
 use Ebremer\Lws\LinkRelation;
+use Ebremer\Lws\MediaType;
 use Ebremer\Lws\Vocabulary;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
@@ -20,29 +22,60 @@ use GuzzleHttp\Psr7\UriResolver;
 /**
  * Linkset documents of resources (LWS Core §8.1, RFC 9264).
  *
- * A resource's linkset holds the server-managed relations, which the server
- * derives (up, and the LWS class among the types), and the relations its
- * clients manage. Clients set those with Link headers on create, with
- * "Prefer: set-linkset" on updates, or by changing the linkset itself; none
- * of these can change a server-managed relation, but for "up" in the
- * linkset itself: a client moves a resource to another container by changing
- * it (LWS Core, Moving Resources), which StorageManager::changeLinkset()
- * decides on.
+ * A resource's linkset holds the server-managed links, which the server
+ * derives, and the user-defined links its clients manage (§8.1):
+ *
+ * - read-only: "linkset" (the linkset itself), "describedby" (the auxiliary
+ *   description, §8.2) and the storage (§8.1.1). No write can change them;
+ *   one that tries is refused (409);
+ * - modifiable: "up" and "type" (§8.1.2). A client moves a resource to
+ *   another container by changing "up" in the linkset itself (LWS Core,
+ *   Moving Resources), which StorageManager::changeLinkset() decides on; it
+ *   may add types, but not change the LWS class;
+ * - user-defined (§8.1.3): any other relation, about the resource or about
+ *   another context, its anchor, each in a link context object of its own.
+ *
+ * Clients set them with Link headers on create, with "Prefer: set-linkset"
+ * on updates, or by changing the linkset itself. The document lists the
+ * resource's own link context first, so that /linkset/0 addresses it in a
+ * JSON Patch, as LWS Core's examples of a move do, and every link context
+ * object has its anchor (§8.1).
  */
 final class Linksets {
 
   /**
-   * Relations only the server sets.
+   * Relations only the server sets, other than "type".
    */
   public const SERVER_MANAGED = [
     LinkRelation::UP,
     LinkRelation::LINKSET,
     LinkRelation::STORAGE,
+    ResourceLinks::DESCRIBEDBY,
     LinkRelation::FIRST,
     LinkRelation::NEXT,
     LinkRelation::PREV,
     LinkRelation::LAST,
   ];
+
+  /**
+   * The read-only server-managed relations (LWS Core §8.1.1).
+   *
+   * Every linkset has each once, for its resource, as the server set it.
+   */
+  public const READ_ONLY = [
+    LinkRelation::LINKSET,
+    ResourceLinks::DESCRIBEDBY,
+    LinkRelation::STORAGE,
+  ];
+
+  /**
+   * The most bytes the links clients manage may take as Link headers.
+   *
+   * Every read of a resource sends every link of its linkset (LWS Core
+   * §9.2), and the proxies in front of a site limit the size of response
+   * headers: nginx's default buffer for them is 4 or 8 KiB.
+   */
+  public const MAX_LINK_BYTES = 8192;
 
   /**
    * Target attributes whose values are single strings (RFC 9264 §4.2.4.1).
@@ -77,11 +110,17 @@ final class Linksets {
   /**
    * The linkset document of a resource, as a GET returns it.
    *
+   * Its own link context comes first: the read-only links, its container
+   * and types, then the links clients set. Links clients set about other
+   * contexts follow, one link context object for each anchor.
+   *
    * @return array{linkset: list<array<string, mixed>>}
    *   The document.
    */
   public function document(LwsStorageInterface $storage, LwsResourceInterface $resource): array {
+    $readOnly = $this->readOnly($storage, $resource);
     $context = ['anchor' => $this->links->uri($storage, $resource)];
+    $context[LinkRelation::LINKSET] = [$readOnly[LinkRelation::LINKSET]];
     $parent = $resource->getParent();
     if ($parent !== NULL) {
       $context[LinkRelation::UP] = [['href' => $this->links->uri($storage, $parent)]];
@@ -91,10 +130,40 @@ final class Linksets {
     foreach ($metadata->types as $type) {
       $context[LinkRelation::TYPE][] = ['href' => $type];
     }
+    $context[ResourceLinks::DESCRIBEDBY] = [$readOnly[ResourceLinks::DESCRIBEDBY]];
+    $context[LinkRelation::STORAGE] = [$readOnly[LinkRelation::STORAGE]];
     foreach ($metadata->links as $rel => $targets) {
-      $context[$rel] = $targets;
+      // Relations the server now manages, which clients could once set,
+      // were moved out when it began to (lws_storage_update_11003).
+      if (!array_key_exists($rel, $context) && !self::isServerManaged((string) $rel)) {
+        $context[$rel] = $targets;
+      }
     }
-    return ['linkset' => [$context]];
+    $linkset = [$context];
+    foreach ($metadata->anchored as $anchor => $links) {
+      $linkset[] = ['anchor' => (string) $anchor] + $links;
+    }
+    return ['linkset' => $linkset];
+  }
+
+  /**
+   * The target objects of a resource's read-only links (LWS Core §8.1.1).
+   *
+   * @return array<string, array<string, string>>
+   *   The one target of each read-only relation.
+   */
+  public function readOnly(LwsStorageInterface $storage, LwsResourceInterface $resource): array {
+    return [
+      LinkRelation::LINKSET => [
+        'href' => $this->links->linksetUri($storage, $resource),
+        'type' => MediaType::LINKSET_JSON,
+      ],
+      ResourceLinks::DESCRIBEDBY => [
+        'href' => $this->links->auxiliaryDescriptionUri($storage, $resource),
+        'type' => AuxiliaryDescriptions::MEDIA_TYPE,
+      ],
+      LinkRelation::STORAGE => ['href' => $this->links->storageUri($storage)],
+    ];
   }
 
   /**
@@ -112,10 +181,11 @@ final class Linksets {
   }
 
   /**
-   * User metadata from the Link headers of a write (§8.2).
+   * User metadata from the Link headers of a write (§9.1).
    *
-   * Server-managed relations, LWS classes and links about another context
-   * (with an anchor) are ignored, as clients may not set them.
+   * Server-managed relations and LWS classes are ignored: a client cannot
+   * override them (§9.1). So are links about another context (with an
+   * anchor): a client sets those in the linkset itself.
    *
    * @param list<\Ebremer\Lws\Http\Link> $links
    *   The parsed Link headers.
@@ -141,11 +211,16 @@ final class Linksets {
         $targets[$link->rel][] = $target;
       }
     }
-    return new UserMetadata(self::limitTypes($types), $targets);
+    return self::limit(new UserMetadata(self::limitTypes($types), $targets));
   }
 
   /**
    * What a linkset document a client sent, or a patch made, asks for.
+   *
+   * The link context objects whose anchor is the resource, or that have
+   * none, give its links; the others give links about other contexts, which
+   * may be of any relation but the server-managed ones (§8.1.3). Anchors are
+   * resolved against the linkset's URL.
    *
    * @param mixed $document
    *   The document, as Json::decode() returns it.
@@ -154,69 +229,221 @@ final class Linksets {
    * @param \Drupal\lws_storage\Entity\LwsResourceInterface $resource
    *   The resource the linkset describes.
    * @param bool $complete
-   *   Whether the server-managed relations must still be there, as in the
-   *   result of patching the document a GET returns; a document a client
-   *   PUTs may leave them out.
+   *   Whether the server-managed links must still be there, as in the result
+   *   of patching the document a GET returns; a document a client PUTs may
+   *   leave them out, and they stay as they are.
    *
    * @return \Drupal\lws_storage\Linkset\LinksetUpdate
    *   The links clients manage, and the container the "up" link names.
    *
    * @throws \Drupal\lws\Http\LwsHttpException
-   *   422 when it is not a linkset of the resource; 409 when it would change
-   *   a server-managed relation other than "up", or leave the resource in
-   *   no container or in more than one.
+   *   422 when it is not a linkset document, or its user-defined links
+   *   cannot be kept; 409 when it would change a read-only link, the LWS
+   *   class or a server-managed relation about another context, or leave the
+   *   resource in no container or in more than one.
    */
   public function fromDocument(mixed $document, LwsStorageInterface $storage, LwsResourceInterface $resource, bool $complete): LinksetUpdate {
     $linkset = Json::members($document)['linkset'] ?? NULL;
-    $context = Json::isList($linkset) && count($linkset) === 1 ? self::members($linkset[0]) : NULL;
-    if ($context === NULL) {
-      throw LwsHttpException::unprocessable('A linkset document has a "linkset" array with one link context object: the resource.');
+    if (!Json::isList($linkset)) {
+      throw LwsHttpException::unprocessable('A linkset document has a "linkset" array of link context objects.');
     }
     $uri = $this->links->uri($storage, $resource);
-    if (array_key_exists('anchor', $context) && $context['anchor'] !== $uri) {
-      throw LwsHttpException::unprocessable('The linkset may only hold links whose anchor is the resource, ' . $uri . '.');
-    }
+    $base = $this->links->linksetUri($storage, $resource);
     $class = $this->links->type($resource);
+    $readOnly = $this->readOnly($storage, $resource);
 
     $types = [];
     $links = [];
+    $anchored = [];
     $sawClass = FALSE;
     $ups = NULL;
+    /** @var array<string, list<array<string, mixed>>> $fixed */
+    $fixed = [];
+    foreach ($linkset as $item) {
+      $context = self::members($item);
+      if ($context === NULL) {
+        throw LwsHttpException::unprocessable('Every member of the "linkset" array is a link context object.');
+      }
+      $anchor = $uri;
+      if (array_key_exists('anchor', $context)) {
+        $anchor = is_string($context['anchor']) ? self::resolve($base, $context['anchor']) : NULL;
+        if ($anchor === NULL || strlen($anchor) > self::MAX_HREF_BYTES) {
+          throw LwsHttpException::unprocessable('The "anchor" of a link context object is a URI reference.');
+        }
+      }
+      if ($anchor !== $uri) {
+        foreach (self::anchoredLinks($context, $anchor, $uri) as $rel => $targets) {
+          $anchored[$anchor][$rel] = self::union($anchored[$anchor][$rel] ?? [], $targets);
+        }
+        continue;
+      }
+      foreach ($context as $name => $value) {
+        $rel = LinkHeader::normalizeRel((string) $name);
+        if ($rel === 'anchor') {
+          continue;
+        }
+        if ($rel === LinkRelation::UP) {
+          $ups = [...($ups ?? []), ...self::resolvedTargets($value, $rel, $base)];
+          continue;
+        }
+        if (in_array($rel, self::READ_ONLY, TRUE)) {
+          $fixed[$rel] = [...($fixed[$rel] ?? []), ...self::readOnlyTargets($value, $rel, $base)];
+          continue;
+        }
+        $targets = self::targets($value, $rel);
+        $hrefs = array_column($targets, 'href');
+        if ($rel === LinkRelation::TYPE) {
+          foreach ($hrefs as $href) {
+            if (!self::isLws($href)) {
+              $types[] = $href;
+            }
+            elseif ($href === $class) {
+              $sawClass = TRUE;
+            }
+            else {
+              throw LwsHttpException::conflict(sprintf('The resource is a %s; the linkset cannot make it a %s.', $class, $href));
+            }
+          }
+        }
+        elseif (self::isServerManaged($rel)) {
+          throw LwsHttpException::conflict(sprintf('The "%s" relation is server-managed and cannot be changed.', $rel));
+        }
+        elseif ($targets !== []) {
+          $links[$rel] = self::union($links[$rel] ?? [], $targets);
+        }
+      }
+    }
+    foreach ($readOnly as $rel => $target) {
+      self::checkReadOnly($rel, $target, $fixed[$rel] ?? NULL, $complete);
+    }
+    if ($complete && !$sawClass) {
+      throw LwsHttpException::conflict('The LWS class among the types is server-managed and cannot be removed.');
+    }
+    $metadata = self::limit(new UserMetadata(self::limitTypes($types), $links, $anchored));
+    return new LinksetUpdate($metadata, self::up($resource, $ups, $complete));
+  }
+
+  /**
+   * The user-defined links of a link context object about another context.
+   *
+   * @param array<array-key, mixed> $context
+   *   The link context object's members.
+   * @param string $anchor
+   *   Its anchor, resolved.
+   * @param string $uri
+   *   The URI of the resource whose linkset it is in.
+   *
+   * @return array<string, list<array<string, mixed>>>
+   *   Targets by relation type.
+   *
+   * @throws \Drupal\lws\Http\LwsHttpException
+   *   409 for a server-managed relation, which only the resource has; 422
+   *   for targets that are not target objects with an absolute "href".
+   */
+  private static function anchoredLinks(array $context, string $anchor, string $uri): array {
+    $links = [];
     foreach ($context as $name => $value) {
       $rel = LinkHeader::normalizeRel((string) $name);
       if ($rel === 'anchor') {
         continue;
       }
-      if ($rel === LinkRelation::UP) {
-        $ups = [...($ups ?? []), ...self::upTargets($value, $this->links->linksetUri($storage, $resource))];
-        continue;
+      if ($rel === LinkRelation::TYPE || self::isServerManaged($rel)) {
+        throw LwsHttpException::conflict(sprintf('The "%s" relation is server-managed: a linkset has it for its resource, %s, alone, not for %s.', $rel, $uri, $anchor));
       }
       $targets = self::targets($value, $rel);
-      $hrefs = array_column($targets, 'href');
-      if ($rel === LinkRelation::TYPE) {
-        foreach ($hrefs as $href) {
-          if (!self::isLws($href)) {
-            $types[] = $href;
-          }
-          elseif ($href === $class) {
-            $sawClass = TRUE;
-          }
-          else {
-            throw LwsHttpException::conflict(sprintf('The resource is a %s; the linkset cannot make it a %s.', $class, $href));
-          }
-        }
-      }
-      elseif (self::isServerManaged($rel)) {
-        throw LwsHttpException::conflict(sprintf('The "%s" relation is server-managed and cannot be changed.', $rel));
-      }
-      elseif ($targets !== []) {
-        $links[$rel] = $targets;
+      if ($targets !== []) {
+        $links[$rel] = self::union($links[$rel] ?? [], $targets);
       }
     }
-    if ($complete && !$sawClass) {
-      throw LwsHttpException::conflict('The LWS class among the types is server-managed and cannot be removed.');
+    return $links;
+  }
+
+  /**
+   * Checks that a document leaves a read-only link as it is (§8.1.1).
+   *
+   * @param string $rel
+   *   The relation.
+   * @param array<string, string> $expected
+   *   Its one target, as the server set it.
+   * @param list<array<string, mixed>>|null $targets
+   *   Its targets in the document, with absolute "href"s; NULL when the
+   *   document has none.
+   * @param bool $complete
+   *   Whether the document must still have it.
+   *
+   * @throws \Drupal\lws\Http\LwsHttpException
+   *   409 when the document changes it, or leaves it out though it must have
+   *   it.
+   */
+  private static function checkReadOnly(string $rel, array $expected, ?array $targets, bool $complete): void {
+    if ($targets === NULL) {
+      if ($complete) {
+        throw LwsHttpException::conflict(sprintf('The "%s" link is server-managed and cannot be removed.', $rel));
+      }
+      return;
     }
-    return new LinksetUpdate(new UserMetadata(self::limitTypes($types), $links), self::up($resource, $ups, $complete));
+    $unchanged = count($targets) === 1;
+    foreach ($unchanged ? $targets[0] : [] as $name => $value) {
+      // A target attribute the client leaves out stays as the server set it.
+      if (!array_key_exists($name, $expected) || $value !== $expected[$name]) {
+        $unchanged = FALSE;
+      }
+    }
+    if (!$unchanged) {
+      throw LwsHttpException::conflict(sprintf('The "%s" link is server-managed and cannot be changed: its one target is %s.', $rel, $expected['href']));
+    }
+  }
+
+  /**
+   * The targets of a read-only relation in a document, "href"s resolved.
+   *
+   * @return list<array<string, mixed>>
+   *   Target objects.
+   *
+   * @throws \Drupal\lws\Http\LwsHttpException
+   *   422 when they are not an array of target objects whose "href" is a URI
+   *   reference.
+   */
+  private static function readOnlyTargets(mixed $value, string $rel, string $base): array {
+    $hrefs = self::resolvedTargets($value, $rel, $base);
+    $targets = [];
+    foreach ($value as $i => $target) {
+      $targets[] = ['href' => $hrefs[$i]] + (self::members($target) ?? []);
+    }
+    return $targets;
+  }
+
+  /**
+   * Targets with others' added once each.
+   *
+   * @param list<array<string, mixed>> $targets
+   *   Targets.
+   * @param list<array<string, mixed>> $more
+   *   More.
+   *
+   * @return list<array<string, mixed>>
+   *   Both.
+   */
+  private static function union(array $targets, array $more): array {
+    foreach ($more as $target) {
+      if (!in_array($target, $targets, TRUE)) {
+        $targets[] = $target;
+      }
+    }
+    return $targets;
+  }
+
+  /**
+   * Refuses user metadata whose Link headers would be too large.
+   *
+   * @throws \Drupal\lws\Http\LwsHttpException
+   *   422 beyond MAX_LINK_BYTES.
+   */
+  public static function limit(UserMetadata $metadata): UserMetadata {
+    if (LinkTargets::bytes($metadata) > self::MAX_LINK_BYTES) {
+      throw LwsHttpException::unprocessable(sprintf('Every read of a resource sends the links its clients set as Link headers, which may take at most %d bytes.', self::MAX_LINK_BYTES));
+    }
+    return $metadata;
   }
 
   /**
@@ -260,11 +487,12 @@ final class Linksets {
   }
 
   /**
-   * The targets of the "up" relation in a linkset document, as absolute URIs.
+   * The targets of a relation in a linkset document, as absolute URIs.
    *
-   * A target may be a relative reference, which is resolved against the URL
-   * of the linkset (RFC 9264 §4.2.2, RFC 3986 §5), as in LWS Core's own
-   * example of a move. The links of other relations must be absolute.
+   * For "up" and the read-only relations, whose targets the server compares
+   * with its own. A target may be a relative reference, which is resolved
+   * against the URL of the linkset (RFC 9264 §4.2.2, RFC 3986 §5), as in LWS
+   * Core's own example of a move. The links clients set must be absolute.
    *
    * @return list<string>
    *   The URIs.
@@ -273,16 +501,16 @@ final class Linksets {
    *   422 when they are not an array of target objects whose "href" is a URI
    *   reference.
    */
-  private static function upTargets(mixed $value, string $base): array {
+  private static function resolvedTargets(mixed $value, string $rel, string $base): array {
     if (!Json::isList($value)) {
-      throw LwsHttpException::unprocessable('The "up" relation must be an array of target objects.');
+      throw LwsHttpException::unprocessable(sprintf('The "%s" relation must be an array of target objects.', $rel));
     }
     $hrefs = [];
     foreach ($value as $target) {
       $href = (self::members($target) ?? [])['href'] ?? NULL;
       $resolved = is_string($href) ? self::resolve($base, $href) : NULL;
       if ($resolved === NULL) {
-        throw LwsHttpException::unprocessable('Every target of the "up" relation needs an "href" that is a URI reference.');
+        throw LwsHttpException::unprocessable(sprintf('Every target of the "%s" relation needs an "href" that is a URI reference.', $rel));
       }
       $hrefs[] = $resolved;
     }

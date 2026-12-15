@@ -354,7 +354,7 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests a create in a container that does not exist (LWS Core §8.2, §8.7).
+   * Tests a create in a container that does not exist (LWS Core §9.1, §9.6).
    *
    * The drafts of 9 November 2026 (w3c/lws-protocol #263) give it the Target
    * Not Found outcome, 404, and say a create adds one resource to one

@@ -172,6 +172,18 @@ final class LwsUrlGenerator {
   }
 
   /**
+   * The URI of a resource's auxiliary description resource.
+   *
+   * @param string $storage
+   *   The storage slug.
+   * @param string $uuid
+   *   The UUID of the resource it describes.
+   */
+  public function auxiliaryDescriptionUri(string $storage, string $uuid): string {
+    return $this->storageUri($storage) . 'description/' . $uuid;
+  }
+
+  /**
    * The canonical URI of a target, if it has one.
    */
   public function targetUri(LwsTarget $target): ?string {
@@ -182,6 +194,7 @@ final class LwsUrlGenerator {
       LwsArea::Description => $this->storageUri($target->storage),
       LwsArea::Resource => $this->resourceUri($target->storage, $target->segments, $target->container),
       LwsArea::Meta => $this->metaUri($target->storage, (string) $target->metaId),
+      LwsArea::AuxiliaryDescription => $this->auxiliaryDescriptionUri($target->storage, (string) $target->metaId),
       LwsArea::Access => $this->accessUri($target->storage, (string) $target->service, $target->recordId),
       LwsArea::Notifications => $this->notificationsUri($target->storage, $target->recordId),
       LwsArea::Types => $this->typesUri($target->storage, (string) $target->service),

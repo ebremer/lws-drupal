@@ -128,6 +128,8 @@ class LwsResource extends ContentEntityBase implements LwsResourceInterface {
       ->setLabel(new TranslatableMarkup('Links'))
       ->setDescription(new TranslatableMarkup('The other links clients manage in the linkset, as JSON: RFC 9264 targets by relation type.'));
 
+    $fields['anchored_links'] = self::anchoredLinksField();
+
     $fields['meta_changed'] = BaseFieldDefinition::create('timestamp')
       ->setLabel(new TranslatableMarkup('Metadata changed'))
       ->setDescription(new TranslatableMarkup('When the links clients manage last changed.'));
@@ -145,6 +147,17 @@ class LwsResource extends ContentEntityBase implements LwsResourceInterface {
       ->setLabel(new TranslatableMarkup('Changed'));
 
     return $fields;
+  }
+
+  /**
+   * The field of the links clients manage about other contexts.
+   *
+   * For baseFieldDefinitions() and the update that adds it.
+   */
+  public static function anchoredLinksField(): BaseFieldDefinition {
+    return BaseFieldDefinition::create('string_long')
+      ->setLabel(new TranslatableMarkup('Anchored links'))
+      ->setDescription(new TranslatableMarkup('The links clients manage in the linkset about other contexts, as JSON: by anchor, RFC 9264 targets by relation type.'));
   }
 
   /**
@@ -239,7 +252,8 @@ class LwsResource extends ContentEntityBase implements LwsResourceInterface {
   public function getUserMetadata(): UserMetadata {
     $types = array_values(array_map(static fn (array $item): string => (string) $item['value'], $this->get('types')->getValue()));
     $links = json_decode((string) $this->get('links')->value, TRUE);
-    return new UserMetadata($types, is_array($links) ? $links : []);
+    $anchored = json_decode((string) $this->get('anchored_links')->value, TRUE);
+    return new UserMetadata($types, is_array($links) ? $links : [], is_array($anchored) ? $anchored : []);
   }
 
   /**
@@ -248,6 +262,7 @@ class LwsResource extends ContentEntityBase implements LwsResourceInterface {
   public function setUserMetadata(UserMetadata $metadata, int $time): static {
     $this->set('types', $metadata->types);
     $this->set('links', $metadata->links === [] ? NULL : json_encode($metadata->links, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    $this->set('anchored_links', $metadata->anchored === [] ? NULL : json_encode($metadata->anchored, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     $this->set('meta_changed', $time);
     return $this;
   }

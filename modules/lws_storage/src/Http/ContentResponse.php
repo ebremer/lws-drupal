@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Request;
  * for two things:
  *
  * - a 416, for a range with no byte within the content, carries RFC 9457
- *   problem details, as other errors do (LWS Core §8.7), with their type and
+ *   problem details, as other errors do (LWS Core §9.6), with their type and
  *   length in place of the content's;
  * - ranges of content in a stream that cannot seek, such as one of a remote
  *   stream wrapper, are reached by reading past the bytes before them.

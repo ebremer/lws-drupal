@@ -11,7 +11,8 @@ use Drupal\lws\Routing\LwsUrlGenerator;
 use Drupal\lws\Routing\LwsUrlParser;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
 use Drupal\lws_storage\Entity\LwsStorageInterface;
-use Drupal\lws_storage\Linkset\Linksets;
+use Drupal\lws_storage\Description\AuxiliaryDescriptions;
+use Drupal\lws_storage\Linkset\LinkTargets;
 use Ebremer\Lws\Http\LinkHeader;
 use Ebremer\Lws\LinkRelation;
 use Ebremer\Lws\MediaType;
@@ -21,6 +22,18 @@ use Ebremer\Lws\ResourceType;
  * URIs, server-managed links and access contexts of resources.
  */
 final class ResourceLinks {
+
+  /**
+   * The relation of a resource to its auxiliary description (§8.1.1).
+   *
+   * As POWDER registered it.
+   */
+  public const DESCRIBEDBY = 'describedby';
+
+  /**
+   * The relation of an auxiliary description to its resource (RFC 6892).
+   */
+  public const DESCRIBES = 'describes';
 
   public function __construct(
     private readonly LwsUrlGenerator $urls,
@@ -66,6 +79,13 @@ final class ResourceLinks {
   }
 
   /**
+   * The URI of a resource's auxiliary description resource (LWS Core §8.2).
+   */
+  public function auxiliaryDescriptionUri(LwsStorageInterface $storage, LwsResourceInterface $resource): string {
+    return $this->urls->auxiliaryDescriptionUri($storage->getSlug(), (string) $resource->uuid());
+  }
+
+  /**
    * The LWS class of a resource.
    */
   public function type(LwsResourceInterface $resource): string {
@@ -99,30 +119,28 @@ final class ResourceLinks {
   }
 
   /**
-   * The server-managed links of a resource (LWS Core §7.1, §8.1).
+   * The links of a resource, as every read of it sends them (LWS Core §9.2).
+   *
+   * Every link of its linkset (§8.1): the storage, the LWS class and the
+   * types clients declared, the parent container, the linkset, the
+   * auxiliary description, and the other links clients manage, those about
+   * other contexts with their anchor.
    *
    * @return list<string>
-   *   Link header values: the storage, the LWS class and the types clients
-   *   declared, the parent container, and the linkset.
+   *   Link header values, one link each.
    */
   public function headers(LwsStorageInterface $storage, LwsResourceInterface $resource): array {
     $links = [
       LinkHeader::format($this->urls->storageUri($storage->getSlug()), LinkRelation::STORAGE),
       LinkHeader::format($this->type($resource), LinkRelation::TYPE),
     ];
-    foreach ($resource->getUserMetadata()->types as $type) {
-      // Checked when they were set; checked again, as a header is no place
-      // for anything else.
-      if (Linksets::isUri($type)) {
-        $links[] = LinkHeader::format($type, LinkRelation::TYPE);
-      }
-    }
     $parent = $resource->getParent();
     if ($parent !== NULL) {
       $links[] = LinkHeader::format($this->uri($storage, $parent), LinkRelation::UP);
     }
     $links[] = LinkHeader::format($this->linksetUri($storage, $resource), LinkRelation::LINKSET, ['type' => MediaType::LINKSET_JSON]);
-    return $links;
+    $links[] = LinkHeader::format($this->auxiliaryDescriptionUri($storage, $resource), self::DESCRIBEDBY, ['type' => AuxiliaryDescriptions::MEDIA_TYPE]);
+    return [...$links, ...LinkTargets::headers($resource->getUserMetadata())];
   }
 
   /**

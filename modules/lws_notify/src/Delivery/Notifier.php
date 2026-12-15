@@ -29,7 +29,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * A change to a resource goes to each live subscription that covers it,
  * and that the subscriber, its agent through its client, may read as the
- * change is made (LWS Core §9.3.3). A deleted resource is judged as it was.
+ * change is made (LWS Core §10.3.3). A deleted resource is judged as it was.
  * A moved one, by where it is now and where it was (onMove()).
  *
  * A new or deleted access request or grant goes to the inbox it names, and a
@@ -237,7 +237,7 @@ final class Notifier implements EventSubscriberInterface, DestructableInterface 
   /**
    * The agent who made the change, if activities are to name it.
    *
-   * Withheld unless configured (Privacy §15.1).
+   * Withheld unless configured (Privacy §16.1).
    */
   private function actor(): ?string {
     if (!$this->configFactory->get('lws_notify.settings')->get('include_actor')) {

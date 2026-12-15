@@ -32,7 +32,8 @@ use Symfony\Component\Routing\Route;
  *   before they have a token;
  * - "resource": as the policy decision point decides for the agent, the
  *   method's action and the target resource. POST is checked as Create on
- *   the target container. A linkset is checked as its resource.
+ *   the target container. A linkset or an auxiliary description is checked
+ *   as its resource.
  *
  * Either way a request whose token was rejected is refused, even where no
  * token is needed (LWS OAuth Profile §5.2.6.2). Refusals become 401 or 403 in
@@ -133,15 +134,16 @@ final class LwsAccessCheck implements AccessInterface {
       };
       return $change === NULL ? $context : $context->withChange($change);
     }
-    if ($target->area === LwsArea::Meta) {
+    if ($target->area === LwsArea::Meta || $target->area === LwsArea::AuxiliaryDescription) {
       $resource = $this->resources->findByUuid($storage, (string) $target->metaId);
-      // A missing linkset is judged as the storage root: those who may read
-      // that learn it is missing, and nobody else.
+      // A missing linkset or description is judged as the storage root:
+      // those who may read that learn it is missing, and nobody else.
       $context = $resource === NULL
         ? $this->links->context($storage, ['root'], TRUE)
         : $this->links->contextOf($storage, $resource);
       // What a linkset write does to the types is known only once it is done.
-      return $action === Action::Modify ? $context->withChange(new ResourceChange(typesUnknown: TRUE)) : $context;
+      // A description changes neither the format nor the types.
+      return $action === Action::Modify && $target->area === LwsArea::Meta ? $context->withChange(new ResourceChange(typesUnknown: TRUE)) : $context;
     }
     return NULL;
   }

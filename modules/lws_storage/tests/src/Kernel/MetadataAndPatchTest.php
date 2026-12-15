@@ -14,7 +14,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests linksets, user metadata and JSON Patch (LWS Core §8.1, §8.2, §8.4).
+ * Tests linksets, user metadata and JSON Patch (LWS Core §8.1, §9.1, §9.3).
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]
@@ -113,7 +113,7 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests the metadata a create sets with Link headers (§8.2).
+   * Tests the metadata a create sets with Link headers (§9.1).
    */
   public function testInitialMetadata(): void {
     $uri = $this->create('note.txt', 'x', 'text/plain', [
@@ -122,18 +122,22 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
       // Server-managed relations, LWS classes and other contexts are ignored.
       '<https://linkset.invalid/forged-parent/>; rel="up"',
       '<https://linkset.invalid/forged>; rel="linkset"',
+      '<https://shapes.example/note>; rel="describedby"',
       '<https://www.w3.org/ns/lws#Container>; rel="type"; anchor="https://elsewhere.example/"',
       '<https://elsewhere.example/about>; rel="describedby"; anchor="https://elsewhere.example/"',
     ]);
     $read = $this->send('GET', $this->path($uri));
     $this->assertSame(['https://www.w3.org/ns/lws#DataResource', self::NOTE], $this->linkTargets($read, 'type'));
     $this->assertSame([self::ROOT], $this->linkTargets($read, 'up'));
+    $description = $this->linkTargets($read, 'describedby');
+    $this->assertCount(1, $description);
+    $this->assertStringStartsWith(self::STORAGE . 'description/', $description[0]);
 
     $linkset = $this->linkset($uri);
     $this->assertSame([self::ROOT], $linkset->hrefs('up', $uri));
     $this->assertSame(['https://www.w3.org/ns/lws#DataResource', self::NOTE], $linkset->hrefs('type', $uri));
     $this->assertSame([self::LICENSE], $linkset->hrefs('license', $uri));
-    $this->assertSame([], $linkset->hrefs('describedby'));
+    $this->assertSame($description, $linkset->hrefs('describedby'));
     $document = $this->json($this->send('GET', $this->path($this->linksetUri($uri))));
     $this->assertSame('CC BY', $document['linkset'][0]['license'][0]['title']);
 
@@ -184,7 +188,11 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
     $this->assertProblem($this->patch($linkset, (new JsonPatch())->add('/linkset/0/https:~1~1www.w3.org~1ns~1lws#storage', [['href' => 'https://x.example/']])), 409, $linkset);
     // The result must still be a linkset of the resource.
     $this->assertProblem($this->patch($linkset, (new JsonPatch())->replace('/linkset', 'not a linkset')), 422, $linkset);
-    $this->assertProblem($this->patch($linkset, (new JsonPatch())->replace('/linkset/0/anchor', 'https://elsewhere.example/')), 422, $linkset);
+    // The resource's own links cannot become another context's: "up",
+    // "type" and the read-only links are its alone (§8.1.3).
+    $this->assertProblem($this->patch($linkset, (new JsonPatch())->replace('/linkset/0/anchor', 'https://elsewhere.example/')), 409, $linkset);
+    $this->assertProblem($this->patch($linkset, (new JsonPatch())->add('/linkset/-', ['anchor' => 42])), 422, $linkset);
+    $this->assertProblem($this->patch($linkset, (new JsonPatch())->add('/linkset/-', 'not a link context object')), 422, $linkset);
     $this->assertProblem($this->patch($linkset, (new JsonPatch())->add('/linkset/0/license', 'not targets')), 422, $linkset);
     $this->assertProblem($this->patch($linkset, (new JsonPatch())->add('/linkset/0/license', [['title' => 'no href']])), 422, $linkset);
     // A failed test, a missing location, a malformed patch, another format.
@@ -206,26 +214,220 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
   public function testPutLinkset(): void {
     $uri = $this->create('p.txt', 'x', 'text/plain', ['<' . self::LICENSE . '>; rel="license"']);
     $linkset = $this->linksetUri($uri);
-    $document = ['linkset' => [['anchor' => $uri, 'describedby' => [['href' => 'https://schema.example/note']]]]];
-    $response = $this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    $put = fn (array|string $document): Response => $this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], is_string($document) ? $document : json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    $response = $put(['linkset' => [['anchor' => $uri, 'cite-as' => [['href' => 'https://doi.example/10.1/p']]]]]);
     $this->assertSame(204, $response->getStatusCode(), (string) $response->getContent());
     $parsed = $this->linkset($uri);
-    // The server-managed relations stay; the license is replaced.
+    // The server-managed links stay; the license is replaced.
     $this->assertSame([self::ROOT], $parsed->hrefs('up', $uri));
     $this->assertSame(['https://www.w3.org/ns/lws#DataResource'], $parsed->hrefs('type', $uri));
+    $this->assertSame([$linkset], $parsed->hrefs('linkset', $uri));
+    $this->assertCount(1, $parsed->hrefs('describedby', $uri));
+    $this->assertSame([self::STORAGE], $parsed->hrefs('https://www.w3.org/ns/lws#storage', $uri));
     $this->assertSame([], $parsed->hrefs('license', $uri));
-    $this->assertSame(['https://schema.example/note'], $parsed->hrefs('describedby', $uri));
+    $this->assertSame(['https://doi.example/10.1/p'], $parsed->hrefs('cite-as', $uri));
 
     // What a GET returned can be put back as it is.
     $current = (string) $this->send('GET', $this->path($linkset))->getContent();
-    $this->assertSame(204, $this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], $current)->getStatusCode());
+    $this->assertSame(204, $put($current)->getStatusCode());
+    $this->assertSame($current, (string) $this->send('GET', $this->path($linkset))->getContent());
 
     $forged = ['linkset' => [['anchor' => $uri, 'up' => [['href' => 'https://linkset.invalid/']]]]];
-    $this->assertProblem($this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], (string) json_encode($forged)), 409, $linkset);
-    $elsewhere = ['linkset' => [['anchor' => 'https://elsewhere.example/']]];
-    $this->assertProblem($this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], (string) json_encode($elsewhere)), 422, $linkset);
-    $this->assertProblem($this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], 'not JSON'), 400, $linkset);
+    $this->assertProblem($put($forged), 409, $linkset);
+    // "describedby" names the resource's auxiliary description, and nothing
+    // else (§8.1.1).
+    $shape = ['linkset' => [['anchor' => $uri, 'describedby' => [['href' => 'https://schema.example/note']]]]];
+    $this->assertProblem($put($shape), 409, $linkset);
+    $this->assertProblem($put('not JSON'), 400, $linkset);
+    $this->assertProblem($put(['linkset' => 'none']), 422, $linkset);
     $this->assertProblem($this->send('PUT', $this->path($linkset), ['Content-Type' => 'text/plain'], '{}'), 415, $linkset);
+    $this->assertSame($current, (string) $this->send('GET', $this->path($linkset))->getContent());
+
+    // A document with links about another context only leaves the resource
+    // none of its own.
+    $this->assertSame(204, $put(['linkset' => [['anchor' => 'https://elsewhere.example/']]])->getStatusCode());
+    $this->assertSame([], $this->linkset($uri)->hrefs('cite-as', $uri));
+  }
+
+  /**
+   * Tests the read-only server-managed links (§8.1.1).
+   *
+   * Every linkset has "linkset", "describedby" and the storage once, for its
+   * resource, as the server set them: a write may leave them out, or repeat
+   * them, but not change them.
+   */
+  public function testReadOnlyLinks(): void {
+    $uri = $this->create('ro.txt', 'x');
+    $linkset = $this->linksetUri($uri);
+    $document = $this->json($this->send('GET', $this->path($linkset)));
+    $context = $document['linkset'][0];
+    $this->assertSame($uri, $context['anchor']);
+    $this->assertSame([['href' => $linkset, 'type' => 'application/linkset+json']], $context['linkset']);
+    $this->assertSame([['href' => self::STORAGE]], $context['https://www.w3.org/ns/lws#storage']);
+    $this->assertCount(1, $context['describedby']);
+    $this->assertSame('text/turtle', $context['describedby'][0]['type']);
+    $description = $context['describedby'][0]['href'];
+    $this->assertStringStartsWith(self::STORAGE . 'description/', $description);
+    // The resource's reads link the same, with every other link.
+    $read = $this->send('HEAD', $this->path($uri));
+    $this->assertSame([$description], $this->linkTargets($read, 'describedby'));
+    $this->assertSame([self::STORAGE], $this->linkTargets($read, 'https://www.w3.org/ns/lws#storage'));
+    $this->assertSame([$linkset], $this->linkTargets($read, 'linkset'));
+    $before = $this->send('GET', $this->path($linkset))->getEtag();
+
+    foreach (['/linkset/0/linkset', '/linkset/0/describedby', '/linkset/0/https:~1~1www.w3.org~1ns~1lws#storage'] as $path) {
+      $this->assertProblem($this->patch($linkset, (new JsonPatch())->remove($path)), 409, $linkset);
+      $this->assertProblem($this->patch($linkset, (new JsonPatch())->replace($path . '/0/href', 'https://elsewhere.example/x')), 409, $linkset);
+      $this->assertProblem($this->patch($linkset, (new JsonPatch())->add($path . '/-', ['href' => 'https://elsewhere.example/x'])), 409, $linkset);
+      $this->assertProblem($this->patch($linkset, (new JsonPatch())->add($path . '/0/title', 'mine')), 409, $linkset);
+    }
+    $this->assertProblem($this->patch($linkset, (new JsonPatch())->replace('/linkset/0/describedby/0/type', 'application/ld+json')), 409, $linkset);
+    // The same relation spelt in another case is the same relation.
+    $this->assertProblem($this->patch($linkset, (new JsonPatch())->add('/linkset/0/DescribedBy', [['href' => 'https://shapes.example/x']])), 409, $linkset);
+    $this->assertSame($before, $this->send('GET', $this->path($linkset))->getEtag());
+
+    // A target attribute left out stays as the server set it, and a relative
+    // reference to the same target is the same target.
+    $patch = (new JsonPatch())->remove('/linkset/0/describedby/0/type')->replace('/linkset/0/linkset/0/href', basename($linkset));
+    $this->assertSame(204, $this->patch($linkset, $patch)->getStatusCode());
+    $this->assertSame($before, $this->send('GET', $this->path($linkset))->getEtag());
+  }
+
+  /**
+   * Tests links about other contexts in a linkset (§8.1.3).
+   */
+  public function testAnchoredLinks(): void {
+    $uri = $this->create('a.txt', 'x');
+    $linkset = $this->linksetUri($uri);
+    $me = $uri . '#me';
+    $patch = (new JsonPatch())
+      ->add('/linkset/-', [
+        'anchor' => $me,
+        'http://xmlns.com/foaf/0.1/knows' => [['href' => 'https://bob.example/#me']],
+        'license' => [['href' => self::LICENSE]],
+      ])
+      // A relative anchor is resolved against the linkset's URL.
+      ->add('/linkset/-', [
+        'anchor' => '../root/other.txt',
+        'author' => [['href' => 'https://id.example/alice', 'title' => 'Alice']],
+      ]);
+    $response = $this->patch($linkset, $patch);
+    $this->assertSame(204, $response->getStatusCode(), (string) $response->getContent());
+
+    $document = $this->json($this->send('GET', $this->path($linkset)));
+    $this->assertCount(3, $document['linkset']);
+    $this->assertSame($uri, $document['linkset'][0]['anchor']);
+    $this->assertSame($me, $document['linkset'][1]['anchor']);
+    $this->assertSame([['href' => 'https://bob.example/#me']], $document['linkset'][1]['http://xmlns.com/foaf/0.1/knows']);
+    $this->assertSame(self::ROOT . 'other.txt', $document['linkset'][2]['anchor']);
+    $parsed = Linkset::parse($document);
+    $this->assertSame([self::LICENSE], $parsed->hrefs('license', $me));
+    $this->assertSame([], $parsed->hrefs('license', $uri));
+
+    // Reads send them as Link headers, with their anchor.
+    $values = array_filter($this->send('GET', $this->path($uri))->headers->all('link'), 'is_string');
+    $links = array_values(array_filter(LinkHeader::parse($values), static fn ($link): bool => $link->anchor() !== NULL));
+    $this->assertCount(3, $links);
+    $this->assertSame($me, $links[0]->anchor());
+    $this->assertSame('http://xmlns.com/foaf/0.1/knows', $links[0]->rel);
+    $this->assertSame('https://bob.example/#me', $links[0]->href);
+    $this->assertSame(self::ROOT . 'other.txt', $links[2]->anchor());
+    $this->assertSame('author', $links[2]->rel);
+    $this->assertSame('Alice', $links[2]->title());
+
+    // Only the resource has server-managed relations.
+    foreach (['type', 'up', 'linkset', 'describedby', 'https://www.w3.org/ns/lws#storage', 'next'] as $rel) {
+      $forged = (new JsonPatch())->add('/linkset/1/' . str_replace('/', '~1', $rel), [['href' => 'https://elsewhere.example/x']]);
+      $this->assertProblem($this->patch($linkset, $forged), 409, $linkset);
+    }
+    $this->assertProblem($this->patch($linkset, (new JsonPatch())->add('/linkset/1/license', [['href' => 'not absolute']])), 422, $linkset);
+
+    // A context named twice is one; a replacement keeps only what it names.
+    $document['linkset'][] = ['anchor' => $me, 'license' => [['href' => 'https://licenses.example/cc0']]];
+    unset($document['linkset'][2]);
+    $document['linkset'] = array_values($document['linkset']);
+    $response = $this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    $this->assertSame(204, $response->getStatusCode(), (string) $response->getContent());
+    $parsed = $this->linkset($uri);
+    $this->assertSame([self::LICENSE, 'https://licenses.example/cc0'], $parsed->hrefs('license', $me));
+    $this->assertSame([], $parsed->hrefs('author', self::ROOT . 'other.txt'));
+
+    // A PUT of content with "Prefer: set-linkset" replaces the resource's
+    // own links, which is all Link headers set: those about other contexts
+    // stay.
+    $response = $this->send('PUT', $this->path($uri), [
+      'Content-Type' => 'text/plain',
+      'Prefer' => 'set-linkset',
+      'Link' => '<https://doi.example/10.1/a>; rel="cite-as"',
+    ], 'y');
+    $this->assertSame(204, $response->getStatusCode());
+    $parsed = $this->linkset($uri);
+    $this->assertSame(['https://doi.example/10.1/a'], $parsed->hrefs('cite-as', $uri));
+    $this->assertSame([self::LICENSE, 'https://licenses.example/cc0'], $parsed->hrefs('license', $me));
+  }
+
+  /**
+   * Tests that every read sends every link of the linkset (§9.2).
+   *
+   * Target attributes become link parameters: strings quoted, arrays one
+   * parameter each, "title*" an RFC 8187 ext-value. What a header cannot
+   * carry is left out of it, and the linkset still has it.
+   */
+  public function testLinkHeaders(): void {
+    $uri = $this->create('h.txt', 'x');
+    $linkset = $this->linksetUri($uri);
+    $patch = (new JsonPatch())->add('/linkset/0/license', [
+      [
+        'href' => self::LICENSE,
+        'type' => 'text/html',
+        'hreflang' => ['en', 'de'],
+        'title*' => [['value' => 'Namensnennung – CC BY', 'language' => 'de']],
+        'quote' => 'say "hi"',
+        'bad name' => 'x',
+        'control' => "a\r\nSet-Cookie: x=1",
+        'number' => 7,
+      ],
+    ]);
+    $this->assertSame(204, $this->patch($linkset, $patch)->getStatusCode());
+    $read = $this->send('GET', $this->path($uri));
+    $values = array_values(array_filter($read->headers->all('link'), static fn ($value): bool => is_string($value) && str_contains($value, 'rel="license"')));
+    $this->assertSame(['<' . self::LICENSE . '>; rel="license"; type="text/html"; hreflang="en"; hreflang="de"; title*=UTF-8\'de\'Namensnennung%20%E2%80%93%20CC%20BY; quote="say \\"hi\\""'], $values);
+    $parsed = LinkHeader::parse($values);
+    $this->assertSame('Namensnennung – CC BY', $parsed[0]->title());
+    // The linkset keeps every attribute.
+    $this->assertSame("a\r\nSet-Cookie: x=1", $this->json($this->send('GET', $this->path($linkset)))['linkset'][0]['license'][0]['control']);
+    // So does a 304.
+    $notModified = $this->send('GET', $this->path($uri), ['If-None-Match' => (string) $read->getEtag()]);
+    $this->assertSame(304, $notModified->getStatusCode());
+    $this->assertSame($read->headers->all('link'), $notModified->headers->all('link'));
+  }
+
+  /**
+   * Tests the limit on the size of the links clients set.
+   *
+   * Every read sends them as Link headers, which proxies limit.
+   */
+  public function testLinkHeaderLimit(): void {
+    $uri = $this->create('big.txt', 'x');
+    $linkset = $this->linksetUri($uri);
+    $targets = [];
+    for ($i = 0; $i < 40; $i++) {
+      $targets[] = ['href' => 'https://related.example/' . str_repeat('x', 200) . '/' . $i];
+    }
+    $response = $this->patch($linkset, (new JsonPatch())->add('/linkset/0/related', $targets));
+    $this->assertProblem($response, 422, $linkset);
+    $this->assertStringContainsString('8192', (string) $response->getContent());
+    $response = $this->patch($linkset, (new JsonPatch())->add('/linkset/0/related', array_slice($targets, 0, 20)));
+    $this->assertSame(204, $response->getStatusCode(), (string) $response->getContent());
+    // Nor can Link headers on an update take them past it.
+    $more = implode(', ', array_map(static fn (array $target): string => '<' . $target['href'] . 'b>; rel="related"', array_slice($targets, 0, 20)));
+    $json = $this->create('big.json', '{}', 'application/json', array_map(static fn (array $target): string => '<' . $target['href'] . '>; rel="related"', array_slice($targets, 0, 20)));
+    $response = $this->send('PATCH', $this->path($json), [
+      'Content-Type' => 'application/json-patch+json',
+      'Prefer' => 'set-linkset',
+      'Link' => $more,
+    ], '[]');
+    $this->assertProblem($response, 422, $json);
   }
 
   /**
@@ -274,7 +476,7 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests updating content and links together (§8.4, Prefer: set-linkset).
+   * Tests updating content and links together (§9.3, Prefer: set-linkset).
    */
   public function testSetLinkset(): void {
     $uri = $this->create('s.json', '{"a":1}', 'application/json', ['<' . self::LICENSE . '>; rel="license"']);
@@ -282,13 +484,15 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
     $response = $this->send('PUT', $this->path($uri), [
       'Content-Type' => 'application/json',
       'Prefer' => 'set-linkset',
-      'Link' => '<https://schema.example/s>; rel="describedby"',
+      'Link' => ['<https://schema.example/s>; rel="cite-as"', '<https://schema.example/shape>; rel="describedby"'],
     ], '{"a":2}');
     $this->assertSame(204, $response->getStatusCode());
     $this->assertSame('set-linkset', $response->headers->get('Preference-Applied'));
     $linkset = $this->linkset($uri);
     $this->assertSame([], $linkset->hrefs('license', $uri));
-    $this->assertSame(['https://schema.example/s'], $linkset->hrefs('describedby', $uri));
+    $this->assertSame(['https://schema.example/s'], $linkset->hrefs('cite-as', $uri));
+    // A server-managed relation is the server's.
+    $this->assertStringStartsWith(self::STORAGE . 'description/', $linkset->hrefs('describedby', $uri)[0]);
 
     // PATCH adds to them.
     $response = $this->send('PATCH', $this->path($uri), [
@@ -300,7 +504,7 @@ final class MetadataAndPatchTest extends LwsStorageKernelTestBase {
     $this->assertSame('set-linkset', $response->headers->get('Preference-Applied'));
     $linkset = $this->linkset($uri);
     $this->assertSame([self::LICENSE], $linkset->hrefs('license', $uri));
-    $this->assertSame(['https://schema.example/s'], $linkset->hrefs('describedby', $uri));
+    $this->assertSame(['https://schema.example/s'], $linkset->hrefs('cite-as', $uri));
 
     // Without the preference, Link headers on an update change nothing.
     $headers = ['Content-Type' => 'application/json', 'Link' => '<https://x.example/>; rel="author"'];

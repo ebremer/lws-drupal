@@ -200,7 +200,7 @@ final class LinksetController implements ContainerInjectionInterface {
   }
 
   /**
-   * The headers saying how a linkset may be changed (§8.1).
+   * The headers saying how a linkset may be changed (RFC 9110, RFC 5789).
    *
    * @return array<string, string>
    *   Allow and Accept-Patch.

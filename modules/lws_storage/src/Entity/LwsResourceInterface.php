@@ -67,7 +67,9 @@ interface LwsResourceInterface extends ContentEntityInterface, EntityChangedInte
   public function getVersion(): int;
 
   /**
-   * The links clients manage: user types and other relations.
+   * The links clients manage.
+   *
+   * User types, other relations, and links about other contexts.
    */
   public function getUserMetadata(): UserMetadata;
 

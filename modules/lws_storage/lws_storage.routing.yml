@@ -144,6 +144,37 @@ lws_storage.linkset.patch:
       lws_storage:
         type: lws_storage
 
+# The auxiliary description resource of a resource (LWS Core §8.2).
+lws_storage.auxiliary_description:
+  path: '/_lws/auxiliary-description'
+  defaults:
+    _controller: '\Drupal\lws_storage\Controller\AuxiliaryDescriptionController::read'
+  methods: [GET, HEAD]
+  requirements:
+    _lws_access: 'resource'
+  options:
+    _lws: TRUE
+    _auth: ['lws_bearer']
+    no_cache: TRUE
+    parameters:
+      lws_storage:
+        type: lws_storage
+
+lws_storage.auxiliary_description.put:
+  path: '/_lws/auxiliary-description'
+  defaults:
+    _controller: '\Drupal\lws_storage\Controller\AuxiliaryDescriptionController::put'
+  methods: [PUT]
+  requirements:
+    _lws_access: 'resource'
+  options:
+    _lws: TRUE
+    _auth: ['lws_bearer']
+    no_cache: TRUE
+    parameters:
+      lws_storage:
+        type: lws_storage
+
 # The access page of a storage (DESIGN.md §6.5), by entity ID. Its storage
 # administrators and its owner manage who may do what in it.
 lws_storage.access:
