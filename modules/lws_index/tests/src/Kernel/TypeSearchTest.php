@@ -112,19 +112,19 @@ final class TypeSearchTest extends IndexKernelTestBase {
    */
   public function testRelations(): void {
     [$one, $two, $cc0] = ['https://shapes.example/one', 'https://shapes.example/two', 'https://licenses.example/cc0'];
-    $shaped = $this->create('root/', 'shaped', ['Alpha'], ['describedby' => $one, 'license' => $cc0]);
+    $shaped = $this->create('root/', 'shaped', ['Alpha'], ['profile' => $one, 'license' => $cc0]);
     $other = $this->create('root/', 'other', ['Alpha'], [
-      'describedby' => $two,
+      'profile' => $two,
       'self' => 'https://elsewhere.example/x',
       self::REVIEWED_BY => 'https://people.example/carol',
     ]);
 
-    $this->assertSame([$shaped], $this->find(self::ALICE, ['describedby' => [$one]]));
-    $this->assertSame([$shaped, $other], $this->find(self::ALICE, ['describedby' => [[$one, $two]]]));
-    $this->assertSame([], $this->find(self::ALICE, ['describedby' => [$one, $two]]));
+    $this->assertSame([$shaped], $this->find(self::ALICE, ['profile' => [$one]]));
+    $this->assertSame([$shaped, $other], $this->find(self::ALICE, ['profile' => [[$one, $two]]]));
+    $this->assertSame([], $this->find(self::ALICE, ['profile' => [$one, $two]]));
     $this->assertSame([$shaped], $this->find(self::ALICE, ['type' => [self::T . 'Alpha'], 'license' => [$cc0]]));
     // Registered relation types compare case-insensitively.
-    $this->assertSame([$shaped], $this->find(self::ALICE, ['DescribedBy' => [$one]]));
+    $this->assertSame([$shaped], $this->find(self::ALICE, ['Profile' => [$one]]));
 
     // A relation the site does not let searches filter on matches nothing,
     // as a target nothing declares does; structural relations never match.
@@ -132,11 +132,11 @@ final class TypeSearchTest extends IndexKernelTestBase {
     $this->assertSame([], $this->find(self::ALICE, [self::REVIEWED_BY => ['https://people.example/carol']]));
     $this->assertSame([], $this->find(self::ALICE, ['urn:example:unindexed' => ['urn:example:x']]));
     $this->assertSame([], $this->find(self::ALICE, ['type' => [self::T . 'Alpha'], 'up' => [self::STORAGE . 'root/']]));
-    $this->assertSame([], $this->find(self::ALICE, ['describedby' => ['https://shapes.example/three']]));
+    $this->assertSame([], $this->find(self::ALICE, ['profile' => ['https://shapes.example/three']]));
 
     // Every relation is indexed, so one the site adds applies at once; a
     // structural one never does.
-    $this->config('lws_index.settings')->set('relations', ['self', 'up', 'describedby', self::REVIEWED_BY])->save();
+    $this->config('lws_index.settings')->set('relations', ['self', 'up', 'profile', self::REVIEWED_BY])->save();
     $this->assertSame([$other], $this->find(self::ALICE, [self::REVIEWED_BY => ['https://people.example/carol']]));
     $this->assertSame([], $this->find(self::ALICE, ['self' => ['https://elsewhere.example/x']]));
     $this->assertSame([], $this->find(self::ALICE, ['up' => [self::STORAGE . 'root/']]));
@@ -158,21 +158,21 @@ final class TypeSearchTest extends IndexKernelTestBase {
     $put = $this->as(self::ALICE, 'PUT', '/lws/alice/' . $one, [
       'Content-Type' => 'text/plain',
       'Prefer' => 'set-linkset',
-      'Link' => self::links(['Beta'], ['describedby' => 'https://shapes.example/one']),
+      'Link' => self::links(['Beta'], ['profile' => 'https://shapes.example/one']),
     ], 'newer');
     $this->assertSame(204, $put->getStatusCode(), (string) $put->getContent());
     $this->assertSame([], $this->find(self::ALICE, ['type' => [self::T . 'Alpha']]));
-    $shape = ['describedby' => ['https://shapes.example/one']];
+    $shape = ['profile' => ['https://shapes.example/one']];
     $this->assertSame([$one], $this->find(self::ALICE, ['type' => [self::T . 'Beta']] + $shape));
 
     // As does a change to the linkset.
     $linkset = $this->link($this->as(self::ALICE, 'HEAD', '/lws/alice/' . $one), 'linkset');
     $this->assertNotNull($linkset);
     $patch = $this->as(self::ALICE, 'PATCH', substr($linkset, strlen(self::BASE)), ['Content-Type' => 'application/json-patch+json'], json_encode([
-      ['op' => 'add', 'path' => '/linkset/0/describedby/-', 'value' => ['href' => 'https://shapes.example/two']],
+      ['op' => 'add', 'path' => '/linkset/0/profile/-', 'value' => ['href' => 'https://shapes.example/two']],
     ], JSON_THROW_ON_ERROR));
     $this->assertSame(204, $patch->getStatusCode(), (string) $patch->getContent());
-    $this->assertSame([$one], $this->find(self::ALICE, ['describedby' => ['https://shapes.example/two']]));
+    $this->assertSame([$one], $this->find(self::ALICE, ['profile' => ['https://shapes.example/two']]));
 
     // A deleted resource is found no more.
     $this->assertSame(204, $this->as(self::ALICE, 'DELETE', '/lws/alice/' . $one)->getStatusCode());

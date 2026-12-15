@@ -383,7 +383,7 @@ final class MoveTest extends LwsStorageKernelTestBase {
     $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
     $this->assertSame([self::ARCHIVE . 'a.txt'], $this->members(self::ARCHIVE));
     // One that leaves "up" out, or names where it is, leaves it there.
-    $document = ['linkset' => [['describedby' => [['href' => 'https://schema.example/a']]]]];
+    $document = ['linkset' => [['cite-as' => [['href' => 'https://schema.example/a']]]]];
     $this->assertSame(204, $this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], (string) json_encode($document, JSON_UNESCAPED_SLASHES))->getStatusCode());
     $document['linkset'][0]['up'] = [['href' => '/lws/alice/root/archive/']];
     $this->assertSame(204, $this->send('PUT', $this->path($linkset), ['Content-Type' => 'application/linkset+json'], (string) json_encode($document, JSON_UNESCAPED_SLASHES))->getStatusCode());
@@ -403,7 +403,7 @@ final class MoveTest extends LwsStorageKernelTestBase {
     $this->assertSame(200, $this->send('GET', $this->path($uri))->getStatusCode());
     $this->assertSame($uri, $this->send('GET', '/lws/alice/root/archive/a.txt')->headers->get('Location'));
     $this->assertSame($uri, $this->send('GET', '/lws/alice/root/a.txt')->headers->get('Location'));
-    $this->assertSame(['https://schema.example/a'], Linkset::parse($this->json($this->send('GET', $this->path($linkset))))->hrefs('describedby', $uri));
+    $this->assertSame(['https://schema.example/a'], Linkset::parse($this->json($this->send('GET', $this->path($linkset))))->hrefs('cite-as', $uri));
   }
 
   /**

@@ -11,6 +11,7 @@ use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\file\FileInterface;
 use Drupal\lws_storage\Content\ContentStore;
+use Drupal\lws_storage\Description\AuxiliaryDescriptions;
 use Drupal\lws_storage\ResourceMoves;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 
@@ -25,17 +26,20 @@ final class LwsStorageHooks {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly Connection $database,
     private readonly ResourceMoves $moves,
+    private readonly AuxiliaryDescriptions $descriptions,
   ) {}
 
   /**
    * Implements hook_ENTITY_TYPE_delete() for lws_resource.
    *
    * A deleted resource's former URIs no longer redirect: they answer as any
-   * URI where nothing exists does.
+   * URI where nothing exists does. Its auxiliary description goes with it
+   * (LWS Core §8.2), in the same transaction.
    */
   #[Hook('lws_resource_delete')]
   public function resourceDelete(EntityInterface $resource): void {
     $this->moves->forget((int) $resource->id());
+    $this->descriptions->forget((int) $resource->id());
   }
 
   /**
@@ -46,6 +50,7 @@ final class LwsStorageHooks {
   #[Hook('lws_storage_delete')]
   public function storageDelete(EntityInterface $storage): void {
     $this->moves->forgetStorage((int) $storage->id());
+    $this->descriptions->forgetStorage((int) $storage->id());
   }
 
   /**

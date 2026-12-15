@@ -31,6 +31,7 @@ services:
       - '@lws_storage.resource_links'
       - '@current_user'
       - '@lws_storage.resource_moves'
+      - '@lws_storage.auxiliary_descriptions'
     tags:
       - { name: needs_destruction }
   Drupal\lws_storage\StorageManager: '@lws_storage.storage_manager'
@@ -44,6 +45,11 @@ services:
     class: Drupal\lws_storage\ResourceLinks
     arguments: ['@lws.url_generator', '@lws_storage.storage_registry', '@database', '@lws.url_parser']
   Drupal\lws_storage\ResourceLinks: '@lws_storage.resource_links'
+
+  lws_storage.auxiliary_descriptions:
+    class: Drupal\lws_storage\Description\AuxiliaryDescriptions
+    arguments: ['@database']
+  Drupal\lws_storage\Description\AuxiliaryDescriptions: '@lws_storage.auxiliary_descriptions'
 
   lws_storage.resource_moves:
     class: Drupal\lws_storage\ResourceMoves

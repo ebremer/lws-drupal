@@ -29,7 +29,8 @@ final class LwsTarget {
    * @param bool $container
    *   For resources, whether the path ends in a slash.
    * @param string|null $metaId
-   *   For linkset resources, the UUID of the described resource.
+   *   For linkset resources and auxiliary description resources, the UUID
+   *   of the resource they belong to: their primary resource.
    * @param string|null $error
    *   For malformed paths, why the path was rejected.
    * @param string|null $service
@@ -79,6 +80,13 @@ final class LwsTarget {
    */
   public static function meta(string $rawPath, string $storage, string $metaId): self {
     return new self(LwsArea::Meta, $rawPath, $storage, metaId: $metaId);
+  }
+
+  /**
+   * The auxiliary description resource of the resource with the given UUID.
+   */
+  public static function auxiliaryDescription(string $rawPath, string $storage, string $metaId): self {
+    return new self(LwsArea::AuxiliaryDescription, $rawPath, $storage, metaId: $metaId);
   }
 
   /**
@@ -151,8 +159,9 @@ final class LwsTarget {
    *
    * Depends only on the shape of the URL, never on whether the resource
    * exists, so that OPTIONS cannot reveal existence. Containers take POST,
-   * data resources PUT and PATCH, linksets PUT and PATCH; the root container
-   * cannot be deleted.
+   * data resources PUT and PATCH, linksets PUT and PATCH, auxiliary
+   * descriptions PUT; the root container cannot be deleted, nor an auxiliary
+   * resource, which lives as long as its resource does.
    *
    * @return list<string>
    *   HTTP method names.
@@ -165,6 +174,7 @@ final class LwsTarget {
         default => ['GET', 'HEAD', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       },
       LwsArea::Meta => ['GET', 'HEAD', 'PUT', 'PATCH', 'OPTIONS'],
+      LwsArea::AuxiliaryDescription => ['GET', 'HEAD', 'PUT', 'OPTIONS'],
       // The services are containers whose entries are created by POST, and
       // cancelled or revoked by DELETE (lws10-access §7).
       // So is the notification service: its entries are subscriptions, and

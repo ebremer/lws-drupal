@@ -9,12 +9,12 @@ use Ebremer\Lws\ActivityType;
 use Ebremer\Lws\ResourceType;
 
 /**
- * Makes Activity Streams 2.0 activities about changes (LWS Core §9.2.2).
+ * Makes Activity Streams 2.0 activities about changes (LWS Core §10.2.2).
  *
  * Each has an "id", a "type" array, an "object" with the resource's "id" and
  * "type" array, and a "published" time; a Create names the container the
  * resource was added to as its "target", a Delete the one it was removed
- * from as its "origin", and a Move both (§9.2.3, Moving Resources).
+ * from as its "origin", and a Move both (§10.2.3, Moving Resources).
  */
 final class Activities {
 

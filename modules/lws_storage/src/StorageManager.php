@@ -30,9 +30,12 @@ use Drupal\lws\Routing\ResourceName;
 use Drupal\lws_authz\Server\LocalAuthorizationServer;
 use Drupal\lws_storage\Content\ContentStore;
 use Drupal\lws_storage\Content\StoredContent;
+use Drupal\lws_storage\Description\AuxiliaryDescription;
+use Drupal\lws_storage\Description\AuxiliaryDescriptions;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
 use Drupal\lws_storage\Entity\LwsStorageInterface;
 use Drupal\lws_storage\Linkset\LinksetUpdate;
+use Drupal\lws_storage\Linkset\Linksets;
 use Drupal\lws_storage\Linkset\UserMetadata;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface as SymfonyEventDispatcherInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -102,6 +105,7 @@ final class StorageManager implements DestructableInterface {
     private readonly ResourceLinks $links,
     private readonly AccountInterface $currentUser,
     private readonly ResourceMoves $moves,
+    private readonly AuxiliaryDescriptions $descriptions,
   ) {}
 
   /**
@@ -259,7 +263,8 @@ final class StorageManager implements DestructableInterface {
    *   locked, and throws to refuse.
    * @param \Drupal\lws_storage\Linkset\UserMetadata|null $metadata
    *   With "Prefer: set-linkset", the links clients manage that replace the
-   *   current ones, in the same transaction.
+   *   current ones, in the same transaction. Link headers set no links about
+   *   other contexts, so those stay.
    *
    * @return \Drupal\lws_storage\Entity\LwsResourceInterface
    *   The resource with its new content.
@@ -289,7 +294,7 @@ final class StorageManager implements DestructableInterface {
           if ($precondition !== NULL) {
             $precondition($current);
           }
-          $this->swap($current, $content, $mediaType, $metadata);
+          $this->swap($current, $content, $mediaType, $metadata === NULL ? NULL : new UserMetadata($metadata->types, $metadata->links, $current->getUserMetadata()->anchored));
           return $current;
         },
         fn () => $this->forget($resource, $resource->getParent()),
@@ -351,7 +356,7 @@ final class StorageManager implements DestructableInterface {
         $content = $this->content->write($stream, $this->storageUuid($current), (string) $current->uuid(), $this->room($current->getLwsStorageId(), (int) $current->getSize()));
         $mediaType = $current->getMediaType() ?? 'application/octet-stream';
         $this->validate($content, $mediaType);
-        $this->swap($current, $content, $mediaType, $metadata === NULL ? NULL : $current->getUserMetadata()->with($metadata));
+        $this->swap($current, $content, $mediaType, $metadata === NULL ? NULL : Linksets::limit($current->getUserMetadata()->with($metadata)));
         return $current;
       },
       function () use ($resource, &$content): void {
@@ -459,6 +464,48 @@ final class StorageManager implements DestructableInterface {
         $changed = [];
         $this->forget($resource, $resource->getParent());
       },
+    );
+  }
+
+  /**
+   * Replaces the auxiliary description of a resource (LWS Core §8.2).
+   *
+   * The resource is locked, as for any change to it, so that the description
+   * cannot outlive it: a delete either waits for the write or makes it 404.
+   * The description's bytes count towards the storage's quota, as content
+   * does. Clients of the resource hear of it as a change to its metadata.
+   *
+   * @param \Drupal\lws_storage\Entity\LwsResourceInterface $resource
+   *   The resource described.
+   * @param string $turtle
+   *   The new description, already checked: AuxiliaryDescriptions::validate().
+   * @param callable(\Drupal\lws_storage\Description\AuxiliaryDescription): void|null $precondition
+   *   Checks the request's preconditions against the current description.
+   *
+   * @return \Drupal\lws_storage\Description\AuxiliaryDescription
+   *   The description as it is now.
+   *
+   * @throws \Drupal\lws\Http\LwsHttpException
+   *   404 if the resource was deleted meanwhile; 507 beyond the quota.
+   */
+  public function replaceDescription(LwsResourceInterface $resource, string $turtle, ?callable $precondition = NULL): AuxiliaryDescription {
+    return $this->transactional(
+      function () use ($resource, $turtle, $precondition): AuxiliaryDescription {
+        $current = $this->lock($resource);
+        $previous = $this->descriptions->find((int) $current->id());
+        if ($precondition !== NULL) {
+          $precondition($previous);
+        }
+        if ($previous->turtle === $turtle) {
+          return $previous;
+        }
+        $description = new AuxiliaryDescription($turtle, $this->time->getRequestTime());
+        $this->charge($current->getLwsStorageId(), $description->bytes() - $previous->bytes());
+        $this->descriptions->save((int) $current->id(), $current->getLwsStorageId(), $description);
+        $this->announce(LwsResourceEvent::METADATA_UPDATED, [$current]);
+        return $description;
+      },
+      fn () => $this->forget($resource),
     );
   }
 
@@ -744,6 +791,9 @@ final class StorageManager implements DestructableInterface {
             $bytes += (int) $file->getSize();
           }
         }
+        // Their descriptions go with them (LwsStorageHooks), and so do their
+        // bytes.
+        $bytes += $this->descriptions->bytes(array_map(static fn (LwsResourceInterface $item): int => (int) $item->id(), $deleted));
         foreach (array_chunk($deleted, 100) as $chunk) {
           $this->entityTypeManager->getStorage('lws_resource')->delete($chunk);
         }

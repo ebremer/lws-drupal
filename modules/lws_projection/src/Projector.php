@@ -538,7 +538,7 @@ final class Projector implements EventSubscriberInterface, DestructableInterface
    * Whether two sets of links are the same.
    */
   private static function sameMetadata(UserMetadata $a, UserMetadata $b): bool {
-    return $a->types === $b->types && $a->links == $b->links;
+    return $a->types === $b->types && $a->links == $b->links && $a->anchored == $b->anchored;
   }
 
   /**

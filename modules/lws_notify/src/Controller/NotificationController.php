@@ -43,12 +43,12 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The notification service of a storage (LWS Core §9.3).
+ * The notification service of a storage (LWS Core §10.3).
  *
  * An LWS container of webhook subscriptions (lws10-notifications-webhook):
  *
  * - an authenticated agent subscribes with a POST, for itself and through
- *   its client, to resources it may read (§9.3.3);
+ *   its client, to resources it may read (§10.3.3);
  * - a listing shows the agent its live subscriptions;
  * - a subscription is shown to, and cancelled by DELETE by, its agent and
  *   the storage's controllers.
@@ -170,7 +170,7 @@ final class NotificationController implements ContainerInjectionInterface {
       throw LwsHttpException::unprocessable($e->getMessage());
     }
     // The subscriber must be able to read everything it subscribes to
-    // (§9.3.3).
+    // (§10.3.3).
     foreach ($subscription->topics as $uri => $context) {
       if (!$this->decisions->decide($agent, Action::Read, $context)->isPermitted()) {
         throw LwsHttpException::forbidden(sprintf('The agent may not read %s, so it may not subscribe to it.', $uri));

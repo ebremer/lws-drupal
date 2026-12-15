@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tests creating, reading, replacing and deleting resources (LWS Core §8).
+ * Tests creating, reading, replacing and deleting resources (LWS Core §9).
  */
 #[Group('lws')]
 #[RunTestsInSeparateProcesses]
@@ -315,7 +315,7 @@ final class ResourceOperationsTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests replacing content (§8.4).
+   * Tests replacing content (§9.3).
    */
   public function testReplace(): void {
     $uri = $this->post('/lws/alice/root/', 'first content', ['Slug' => 'r.txt']);
@@ -357,7 +357,7 @@ final class ResourceOperationsTest extends LwsStorageKernelTestBase {
   }
 
   /**
-   * Tests deleting data resources and containers (§8.5).
+   * Tests deleting data resources and containers (§9.4).
    */
   public function testDelete(): void {
     $uri = $this->post('/lws/alice/root/', 'doomed', ['Slug' => 'd.txt']);

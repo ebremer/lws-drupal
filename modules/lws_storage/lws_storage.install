@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\lws_storage\Description\AuxiliaryDescriptions;
+use Drupal\lws_storage\Entity\LwsResource;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
 use Drupal\lws_storage\ResourceMoves;
 
@@ -52,6 +54,7 @@ function lws_storage_schema(): array {
       'resource' => ['resource_id'],
     ],
   ];
+  $schema[AuxiliaryDescriptions::TABLE] = AuxiliaryDescriptions::schema();
   return $schema;
 }
 
@@ -87,4 +90,28 @@ function lws_storage_update_11002(): string {
   }
   $settings->set('move_applies_to', ResourceMoves::KINDS)->save();
   return 'Clients may now move data resources and containers by changing their "up" link; the storage settings can narrow it, or turn it off.';
+}
+
+/**
+ * Auxiliary descriptions, and links about other contexts (LWS Core §8, R5).
+ *
+ * Every resource gets an auxiliary description, which the server-managed
+ * "describedby" link of its linkset names: until a client writes one, it is
+ * the empty graph. The "describedby" links clients set before are kept in
+ * the descriptions, as wdrs:describedby triples. Linksets may now hold links
+ * about other contexts.
+ */
+function lws_storage_update_11003(): string {
+  $database = \Drupal::database();
+  if (!$database->schema()->tableExists(AuxiliaryDescriptions::TABLE)) {
+    $database->schema()->createTable(AuxiliaryDescriptions::TABLE, AuxiliaryDescriptions::schema());
+  }
+  $updates = \Drupal::entityDefinitionUpdateManager();
+  if ($updates->getFieldStorageDefinition('anchored_links', 'lws_resource') === NULL) {
+    $updates->installFieldStorageDefinition('anchored_links', 'lws_resource', 'lws_storage', LwsResource::anchoredLinksField());
+  }
+  $moved = (new AuxiliaryDescriptions($database))->adoptDescribedbyLinks(\Drupal::time()->getRequestTime());
+  \Drupal::entityTypeManager()->getStorage('lws_resource')->resetCache();
+  \Drupal::entityTypeManager()->getStorage('lws_storage')->resetCache();
+  return sprintf('Every resource now has an auxiliary description, which its linkset links with "describedby"; the "describedby" links clients had set on %d resources are kept in their descriptions.', $moved);
 }

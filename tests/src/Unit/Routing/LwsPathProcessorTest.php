@@ -35,6 +35,7 @@ final class LwsPathProcessorTest extends UnitTestCase {
     $this->assertSame('/_lws/resource', $this->process('/lws/alice/root/'));
     $this->assertSame('/_lws/resource', $this->process('/lws/alice/root/a%20b/c'));
     $this->assertSame('/_lws/meta', $this->process('/lws/alice/meta/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e'));
+    $this->assertSame('/_lws/auxiliary-description', $this->process('/lws/alice/description/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e'));
     $this->assertSame('/_lws/unknown', $this->process('/lws/alice/nothing/'));
     $this->assertSame('/_lws/unknown', $this->process('/lws/alice/root/../x'));
   }

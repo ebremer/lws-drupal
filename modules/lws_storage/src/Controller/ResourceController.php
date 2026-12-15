@@ -42,7 +42,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Serves containers and data resources (LWS Core §8).
+ * Serves containers and data resources (LWS Core §9).
  */
 final class ResourceController implements ContainerInjectionInterface {
 
@@ -107,7 +107,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Creates a resource in a container (§8.2).
+   * Creates a resource in a container (§9.1).
    *
    * A Link to the Container class with rel="type" asks for a container, and
    * the body is ignored; otherwise the body becomes a data resource.
@@ -124,7 +124,7 @@ final class ResourceController implements ContainerInjectionInterface {
       $container ? NULL : $this->body($request),
       $mediaType,
       Authentication::fromRequest($request)->agent,
-      // Other links become the resource's initial metadata (§8.2).
+      // Other links become the resource's initial metadata (§9.1).
       $this->linksets->fromLinkHeaders($links),
     );
     $this->log('Created', $lws_storage, $resource, $request);
@@ -134,7 +134,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Replaces the content of a data resource (§8.4).
+   * Replaces the content of a data resource (§9.3).
    *
    * There is no create-by-PUT: a missing resource is a 404.
    */
@@ -154,7 +154,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Patches a JSON data resource with a JSON Patch (§8.4, RFC 6902).
+   * Patches a JSON data resource with a JSON Patch (§9.3, RFC 6902).
    *
    * The patch applies to the content as it is once the resource is locked,
    * all or nothing: a failed "test" or a missing location is a 409.
@@ -194,7 +194,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Deletes a resource (§8.5).
+   * Deletes a resource (§9.4).
    *
    * A container that is not empty needs "Depth: infinity", and then the
    * agent must be allowed to delete every member.
@@ -242,7 +242,7 @@ final class ResourceController implements ContainerInjectionInterface {
   }
 
   /**
-   * Serves one page of a container representation (§7.1, §10.1.3).
+   * Serves one page of a container representation (§7.1, §11.1.3).
    *
    * Every listing is presented as paginated: it links its first page, which
    * is the container's own URI, and the next, previous and last pages where

@@ -151,6 +151,29 @@ final class DeliveryTest extends NotifyKernelTestBase {
   }
 
   /**
+   * Tests that a change to a resource's description is an Update of it.
+   *
+   * The auxiliary description is the resource's metadata (LWS Core §8.2),
+   * as its linkset is; it is not a resource of its own to subscribe to.
+   */
+  public function testDescriptionUpdate(): void {
+    $uri = $this->createData('root/notes/', 'a.txt');
+    $this->subscription(self::ALICE, ['root/notes/a.txt']);
+    $head = $this->as(self::ALICE, 'HEAD', (string) parse_url($uri, PHP_URL_PATH));
+    $this->assertSame(1, preg_match('/<([^>]+)>; rel="describedby"/', implode(', ', $head->headers->all('Link')), $matches));
+    $description = (string) parse_url($matches[1], PHP_URL_PATH);
+    $response = $this->as(self::ALICE, 'PUT', $description, ['Content-Type' => 'text/turtle'], '<../root/notes/a.txt> <http://purl.org/dc/terms/title> "A" .');
+    $this->assertSame(204, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertCount(1, $this->deliveries());
+    $activity = $this->activities($this->deliveries()[0])[0];
+    $this->assertSame(['Update'], $activity['type']);
+    $this->assertSame($uri, $activity['object']['id']);
+    // The same description again changes nothing, and tells nobody.
+    $this->assertSame(204, $this->as(self::ALICE, 'PUT', $description, ['Content-Type' => 'text/turtle'], '<../root/notes/a.txt> <http://purl.org/dc/terms/title> "A" .')->getStatusCode());
+    $this->assertCount(1, $this->deliveries());
+  }
+
+  /**
    * Tests that the activities of one request go in one notification.
    */
   public function testBatched(): void {
@@ -174,7 +197,7 @@ final class DeliveryTest extends NotifyKernelTestBase {
   }
 
   /**
-   * Tests what a subscription covers (LWS Core §9.3.2).
+   * Tests what a subscription covers (LWS Core §10.3.2).
    */
   public function testScope(): void {
     $a = $this->createData('root/notes/', 'a.txt');

@@ -19,6 +19,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
  * - {storage}/            the storage description;
  * - {storage}/root/…      containers ("…/") and data resources;
  * - {storage}/meta/{uuid} linkset resources;
+ * - {storage}/description/{uuid} auxiliary description resources;
  * - {storage}/access/{requests|grants}/[{uuid}] the access services;
  * - {storage}/notifications/[{uuid}] the notification service;
  * - {storage}/types/{index|search} the type index and type search services.
@@ -39,7 +40,7 @@ final class LwsUrlParser {
   public const SLUG = '/^[a-z0-9][a-z0-9-]{0,62}$/';
 
   /**
-   * A lower-case UUID, which names a linkset resource.
+   * A lower-case UUID, which names a linkset or auxiliary description.
    */
   private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
 
@@ -119,6 +120,9 @@ final class LwsUrlParser {
     }
     if (str_starts_with($path, 'meta/') && preg_match(self::UUID, substr($path, 5))) {
       return LwsTarget::meta($rawPath, $storage, substr($path, 5));
+    }
+    if (str_starts_with($path, 'description/') && preg_match(self::UUID, substr($path, 12))) {
+      return LwsTarget::auxiliaryDescription($rawPath, $storage, substr($path, 12));
     }
     if (preg_match('#^access/(requests|grants)/(' . substr(self::UUID, 2, -2) . ')?$#', $path, $matches) === 1) {
       return LwsTarget::access($rawPath, $storage, $matches[1], ($matches[2] ?? '') === '' ? NULL : $matches[2]);

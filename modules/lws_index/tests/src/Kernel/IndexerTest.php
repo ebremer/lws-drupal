@@ -63,15 +63,15 @@ final class IndexerTest extends IndexKernelTestBase {
     $this->assertSame(['root/ type lws:Container'], $this->entries());
     $folder = $this->createContainer('root/', 'folder', ['Group']);
     $this->create($folder, 'one', ['Alpha'], [
-      'DescribedBy' => 'https://shapes.example/one',
+      'Profile' => 'https://shapes.example/one',
       'https://rels.example/X' => 'urn:x',
     ]);
     $this->assertSame([
       'root/ type lws:Container',
       'root/folder/ type lws:Container',
       'root/folder/ type t:Group',
-      'root/folder/one describedby https://shapes.example/one',
       'root/folder/one https://rels.example/X urn:x',
+      'root/folder/one profile https://shapes.example/one',
       'root/folder/one type lws:DataResource',
       'root/folder/one type t:Alpha',
     ], $this->entries());

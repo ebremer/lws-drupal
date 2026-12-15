@@ -50,6 +50,12 @@ final class LwsUrlParserTest extends UnitTestCase {
       'dots inside a name' => ['/lws/alice/root/.profile/...x', LwsArea::Resource, ['root', '.profile', '...x'], FALSE],
       'storage slug with digits and hyphens' => ['/lws/team-42/root/', LwsArea::Resource, ['root'], TRUE],
       'linkset' => ['/lws/alice/meta/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e', LwsArea::Meta, [], FALSE],
+      'auxiliary description' => [
+        '/lws/alice/description/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e',
+        LwsArea::AuxiliaryDescription,
+        [],
+        FALSE,
+      ],
       'access requests' => ['/lws/alice/access/requests/', LwsArea::Access, [], TRUE],
       'an access grant' => ['/lws/alice/access/grants/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e', LwsArea::Access, [], FALSE],
       'notification service' => ['/lws/alice/notifications/', LwsArea::Notifications, [], TRUE],
@@ -105,6 +111,19 @@ final class LwsUrlParserTest extends UnitTestCase {
     $target = $this->parser()->parse('/lws/alice/meta/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e');
     $this->assertNotNull($target);
     $this->assertSame('0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e', $target->metaId);
+  }
+
+  /**
+   * Tests an auxiliary description: its resource's UUID, and its methods.
+   *
+   * It is replaced, never patched, created or deleted (LWS Core §8.2).
+   */
+  public function testAuxiliaryDescription(): void {
+    $target = $this->parser()->parse('/lws/alice/description/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e');
+    $this->assertNotNull($target);
+    $this->assertSame(LwsArea::AuxiliaryDescription, $target->area);
+    $this->assertSame('0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e', $target->metaId);
+    $this->assertSame(['GET', 'HEAD', 'PUT', 'OPTIONS'], $target->allowedMethods());
   }
 
   /**
@@ -179,6 +198,9 @@ final class LwsUrlParserTest extends UnitTestCase {
       'linkset without an id' => ['/lws/alice/meta/'],
       'linkset with an upper-case id' => ['/lws/alice/meta/0B5C3A5E-6A3E-4C1F-9D2E-3F1A2B3C4D5E'],
       'linkset with a trailing slash' => ['/lws/alice/meta/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e/'],
+      'description without an id' => ['/lws/alice/description/'],
+      'description with an upper-case id' => ['/lws/alice/description/0B5C3A5E-6A3E-4C1F-9D2E-3F1A2B3C4D5E'],
+      'description with a trailing slash' => ['/lws/alice/description/0b5c3a5e-6a3e-4c1f-9d2e-3f1a2b3c4d5e/'],
       'access without a service' => ['/lws/alice/access/'],
       'an unknown access service' => ['/lws/alice/access/policies/'],
       'access service without its slash' => ['/lws/alice/access/grants'],
