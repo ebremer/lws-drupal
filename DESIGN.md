@@ -8,7 +8,7 @@ specifications define around them.
 |---|---|
 | **Status** | Draft for review. Nothing is implemented yet |
 | **Date** | 2026-10-07 |
-| **Spec baseline** | LWS Core **editor's draft of 14 December 2026**, the text of `w3c/lws-protocol` @ `dee55cc` (#323: a Metadata section of its own, with the auxiliary description resource), after the W3C Working Draft of 3 December 2026 ([`WD-lws10-core-20261203`](https://www.w3.org/TR/2026/WD-lws10-core-20261203/), `c301ba4`). The LWS OAuth Profile, the LWS Access Requests and Grants, the LWS ODRL Access Profile and the other companion drafts as they stood at that commit; see [§2](#2-specification-baseline) |
+| **Spec baseline** | The drafts of **15 December 2026**, the text of `w3c/lws-protocol` @ `c7e94f0`: LWS Core's **editor's draft of 14 December 2026** (`dee55cc`, #323: a Metadata section of its own, with the auxiliary description resource), after the W3C Working Draft of 3 December 2026 ([`WD-lws10-core-20261203`](https://www.w3.org/TR/2026/WD-lws10-core-20261203/), `c301ba4`); the LWS OAuth Profile of 15 December (#325: the realm of a `401`); the LWS ODRL Access Profile of 15 December (#324: a valid ODRL profile), with the LWS Access Requests and Grants; and the other companion drafts as they stood at that commit; see [§2](#2-specification-baseline) |
 | **Target platform** | Drupal `^11.3` (PHP 8.3+, Symfony 7). Avoids APIs deprecated for Drupal 12 |
 | **How to review** | Decisions that need your sign-off are tagged **[D1]…[D15]** and gathered in [§13](#13-decisions-for-review). Open questions are in [§14](#14-open-questions) |
 
@@ -71,20 +71,39 @@ These may become later steps; see [§14](#14-open-questions).
 | Document | Version used | Module |
 |---|---|---|
 | [lws10-core](https://w3c.github.io/lws-protocol/lws10-core/) | **ED @ `dee55cc`, 14 December 2026** (#323: a Metadata section of its own, §8, before Operations, so every section from Operations on is numbered one higher; the auxiliary description resource; read-only server-managed links). Before it [WD 2026-12-03](https://www.w3.org/TR/2026/WD-lws10-core-20261203/) (`c301ba4`: Access Requests and Grants moved out to the two documents below; JSON-LD in the LWS profile, `application/cid` and representations since 23 November) | `lws_storage`, `lws_authz` |
-| [lws10-oauth](https://w3c.github.io/lws-protocol/lws10-oauth/) | **ED @ `c301ba4`** (core's Authentication §4 and Authorization §5, with their numbering, since 23 November; a server MUST conform to it. #312: an authorization server MUST support the `https` subject identifier type, and list it) | `lws_authz` |
-| [lws10-access](https://w3c.github.io/lws-protocol/lws10-access/) | **ED @ `c301ba4`** (new: core's §10 but the access profile, word for word: discovery §4, data model §5, serialization §6, protocol §7, notifications §8, and the security and privacy considerations, §9 and §10, that were core §15.2 and §16.1) | `lws_authz`, `lws_notify` |
-| [lws10-odrl-profile](https://w3c.github.io/lws-protocol/lws10-odrl-profile/) | **ED @ `c301ba4`** (new: core's §10.3, the access profile, word for word: types §4, actions §5, assignee §6, targets §7, constraints §8) | `lws_authz` |
+| [lws10-oauth](https://w3c.github.io/lws-protocol/lws10-oauth/) | **ED @ `44b0657`, 15 December 2026** (#325: no longer depends on LWS Core; a `401`'s challenge MUST carry a `realm`, the realm URI, which a token's `aud` includes; a token request's `resource` is the URL requested, whose realm the authorization server works out, `invalid_target` otherwise; "storage server" is now "resource server"; numbering unchanged). Before it `c301ba4` (core's Authentication §4 and Authorization §5, with their numbering, since 23 November; a server MUST conform to it, as a resource server since #325. #312: an authorization server MUST support the `https` subject identifier type, and list it) | `lws_authz` |
+| [lws10-access](https://w3c.github.io/lws-protocol/lws10-access/) | **ED @ `c7e94f0`, 15 December 2026** (#324: its examples are ODRL policies of the profile; `conformsTo` names the profile by `https://www.w3.org/TR/lws10-odrl-profile/`; an access profile MAY define a context of its own; numbering unchanged). Before it `c301ba4` (new: core's §10 but the access profile, word for word: discovery §4, data model §5, serialization §6, protocol §7, notifications §8, and the security and privacy considerations, §9 and §10, that were core §15.2 and §16.1) | `lws_authz`, `lws_notify` |
+| [lws10-odrl-profile](https://w3c.github.io/lws-protocol/lws10-odrl-profile/) | **ED @ `c7e94f0`, 15 December 2026** (#324: a valid ODRL profile, identified by `https://www.w3.org/TR/lws10-odrl-profile/`: each item of an `access` is an ODRL Policy, a `Request` or an `Agreement`, with a `uid`, the profile and permissions, §4; actions §5; assignee §6; assigner, required in an Agreement, §7; targets, single resources or the `AssetCollection` of a container, §8; constraints, `client`, `purpose` and `dateTime`, §9; refinements of collections, `format` and `type`, §10; a JSON-LD context of its own, `https://www.w3.org/ns/lws/odrl/v1`, §11; its terms §12; security §13; privacy §14). Before it `c301ba4` (new: core's §10.3, the access profile, word for word: types §4, actions §5, assignee §6, targets §7, constraints §8) | `lws_authz` |
 | [lws10-authn-ssi-cid](https://www.w3.org/TR/lws10-authn-ssi-cid/) | WD 2026-11-16 (wording only since 2026-09-21, terms from the OAuth Profile; covers `did:key` and `did:web` subjects) | `lws_authz` |
 | [lws10-authn-openid](https://www.w3.org/TR/lws10-authn-openid/) | **WD 2026-12-03** (#315: the ID Token's `aud` MUST include the client identifier; wording only from 2026-08-03 to 2026-11-16) | `lws_authz` |
 | [lws10-authn-saml](https://www.w3.org/TR/lws10-authn-saml/) | WD 2026-11-16 (wording and the example's XML only since 2026-08-03) | `lws_authz` (later step) |
 | lws10-authn-ssi-did-key | Discontinued 2026-09-18; subsumed by SSI-CID | not implemented on its own |
 | [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/) | ED @ `c301ba4`, unchanged since `81768d3` (deliveries and subscriptions in JSON-LD in the LWS profile) | `lws_notify` |
 | [lws10-index](https://w3c.github.io/lws-protocol/lws10-index/) | ED @ `c301ba4`, unchanged since `81768d3` (the type index and search results in JSON-LD in the LWS profile) | `lws_index` |
-| [lws10-vocab](https://w3c.github.io/lws-protocol/lws10-vocab/) | `vocabulary.yml` @ `dee55cc` (#323 adds the `ExposedMetadata` capability and its `properties`, which this server does not offer; `Representation` and `representations` since `81768d3`; `StorageResource`, `MoveResource`, `appliesTo` and `preservesIdentifier` since `9a08ff6`) | `lws` |
+| [lws10-vocab](https://w3c.github.io/lws-protocol/lws10-vocab/) | `vocabulary.yml` @ `c7e94f0` (#324 drops `AccessProfile` and `AccessPolicy` and the ODRL properties, and defines `create` and `client` by the ODRL profile; #323 adds the `ExposedMetadata` capability and its `properties`, which this server does not offer; `Representation` and `representations` since `81768d3`; `StorageResource`, `MoveResource`, `appliesTo` and `preservesIdentifier` since `9a08ff6`) | `lws` |
 
 Section numbers below (§5.2.1 and so on) are those of the core editor's draft of 14 December 2026;
 those of the LWS OAuth Profile (authentication and authorization), `lws10-access` (access
-requests and grants) and `lws10-odrl-profile` (access policies) name their document.
+requests and grants) and `lws10-odrl-profile` (access policies) name their document, and are
+those of their drafts of 15 December 2026.
+
+The **15 December changes that matter here** (step R6):
+
+- #325, the **LWS OAuth Profile no longer depends on LWS Core**: a `401`'s challenge MUST carry a
+  **`realm`**, an absolute URI, the *realm URI* of the URL requested, to which the audience of an
+  access token for it is restricted; the client asks for a token with that URL as the `resource`
+  (RFC 8707), and the authorization server MUST work out its realm, which it puts in `aud`, or
+  refuse with `invalid_target`; the client checks that `aud` includes the realm, and no longer
+  reads the storage description. The `Link` to the storage is no longer the OAuth Profile's to
+  require (core still requires it of every `GET` and `HEAD`);
+- #324, the **access profile is a valid ODRL profile**: each item of an access request's or
+  grant's `access` is an ODRL `Request` or `Agreement` with a `uid`, the profile's URI as its
+  `profile` and a list of **permissions**, whose `assigner` an Agreement requires; a target is a
+  single resource, or the **`AssetCollection`** of a container, which covers everything in it and
+  which **refinements** on `format` and `type` narrow; constraints are on the `client`, the
+  `purpose` and the `dateTime`; a right operand is a string, a node object for a URI, or a value
+  object; documents include the profile's context, `https://www.w3.org/ns/lws/odrl/v1`; and access
+  services name the profile by `https://www.w3.org/TR/lws10-odrl-profile/`.
 
 The **14 December change that matters here** (step R5), #323, a section on **Metadata** (§8) of
 its own:
@@ -283,8 +302,9 @@ Why this layout:
 - **It matches the PHP client's interop layout.** Its mock server and `InteropTest` use
   `{base}/` and `{base}/root/`, so the client's tests run against Drupal unchanged.
 - **The storage contains everything at a `/` boundary.** A single token, whose audience is the
-  storage URI, covers resources, linksets, grants and subscriptions. Clients of the drafts before
-  19 October 2026 checked that containment against the challenge's `realm`.
+  storage URI, covers resources, linksets, grants and subscriptions: the storage is the realm of
+  every URL in it, as the challenge's `realm` says (OAuth Profile §5.2.1, since 15 December 2026;
+  clients of the drafts before 19 October 2026 checked containment against it too).
 - **There are no name collisions.** Users can never create `meta`, `description`, `access` or
   `notifications` inside the root, because those names do not live in the root.
 - **The storage URI needs no content negotiation trick.** The alternative, which `lws-server`
@@ -563,7 +583,7 @@ LWS clients always read content through its LWS URL.
    - for data resources, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`
      (see [§8.4](#84-security)).
 7. **Exception subscriber** (LWS paths only). Renders problem details. A `401` adds
-   `WWW-Authenticate: Bearer resource_metadata="…"[, as_uri="…", realm="{s}/"][, error="…"]` and
+   `WWW-Authenticate: Bearer realm="{s}/", resource_metadata="…"[, as_uri="…"][, error="…"]` and
    `Link: <{s}/>; rel="…lws#storage"` (OAuth Profile §5.2.1, Authorization Server Discovery;
    [§6.7](#67-protected-resource-metadata-and-the-401-challenge)). A `405` adds `Allow`; a `415`
    adds `Accept-Patch`.
@@ -597,9 +617,9 @@ Each tagged service contributes a `service` entry, and optionally `capability` e
   "service": [
     {"type": "StorageRoot", "serviceEndpoint": "https://site.example/lws/alice/root/"},
     {"type": "AccessRequestService", "serviceEndpoint": "https://site.example/lws/alice/access/requests/",
-     "conformsTo": ["https://www.w3.org/ns/lws#AccessProfile"]},
+     "conformsTo": ["https://www.w3.org/TR/lws10-odrl-profile/"]},
     {"type": "AccessGrantService", "serviceEndpoint": "https://site.example/lws/alice/access/grants/",
-     "conformsTo": ["https://www.w3.org/ns/lws#AccessProfile"]}
+     "conformsTo": ["https://www.w3.org/TR/lws10-odrl-profile/"]}
   ]
 }
 ```
@@ -761,10 +781,13 @@ could read it only where it was.
    - Keys are cached in a `cache.lws` bin.
    - An unknown `kid` triggers one refetch, rate-limited by flood control (key rotation, as
      OAuth Profile §5.2.6.2 requires).
-4. **Audience.** `aud`, a string or an array of strings, must **include** the URI of the storage
-   that contains the target, with or without its trailing slash (OAuth Profile, Token Validation). Until
-   the drafts of 19 October 2026 it had to be that URI alone. This site's server issues tokens with
-   that one value, as the OAuth Profile's Security Considerations advise (Token Security).
+4. **Audience.** `aud`, a string or an array of strings, must **include** the realm URI of the
+   target (OAuth Profile, Token Validation, since 15 December 2026): the URI of the storage that
+   contains it, which the `401`'s `realm` names, with or without its trailing slash. Until the
+   drafts of 19 October 2026 it had to be that URI alone. This site's server issues tokens with
+   that one value, as the OAuth Profile's Security Considerations advise (Token Security), and an
+   external server trusted for a storage must work out the same realm from the URL a client
+   requests.
 5. **Time.** `exp` must be in the future; `nbf`, if present, must have passed; `iat` must not be in
    the future. Clock skew allowed: 60 s, configurable.
 6. **Required claims.** `sub` (a URI), `client_id` (a URI) and `jti` must be present
@@ -838,9 +861,15 @@ first error:
    `unsupported_grant_type`.
 2. Check that `resource`, `subject_token` and `subject_token_type` are present (`resource` is
    required by OAuth Profile §5.2.5.1; the other two by RFC 8693). Otherwise → `invalid_request`.
-3. Check that `resource` is a known storage URI, local or configured remote, and is trusted
-   (OAuth Profile §5.2.5.1): the URI the `401`'s `lws#storage` link names, not that of the
-   resource requested, which protected resource metadata names. Otherwise → `invalid_target`.
+3. Work out the realm of `resource` (OAuth Profile §5.2.5.1, since 15 December 2026): the URL
+   requested, whose `401` named the realm. It must be a URL of a storage of this site that trusts
+   this authorization server, where the storage serves something or could, its query allowed
+   (RFC 8707); the realm is the storage, whose URI the `401`'s `realm` gave. The storage URI
+   itself, with or without its slash, which clients of the earlier drafts send as they found it
+   in the `401`'s `lws#storage` link, is such a URL. A fragment, a malformed path, a place where
+   nothing can be (which a request gets a `404` for, not a `401`), another site's or storage's URL,
+   or a storage that trusts another server → `invalid_target`. An `audience`, if given, must be
+   the realm URI.
 4. Select the authentication suite plugin by `subject_token_type`. A disabled or unknown type →
    `invalid_request`.
 5. The suite validates the credential ([§6.4](#64-authentication-suites)) and returns a
@@ -851,7 +880,7 @@ first error:
 7. Mint an RFC 9068 access token:
    - header `typ: at+jwt`, `alg: ES256` and `kid`;
    - claims `iss`, `sub` and `client_id`;
-   - `aud` = `resource`, a single string;
+   - `aud` = the realm URI, the storage URI as the `401` names it, a single string;
    - `iat`, and a UUIDv4 `jti`;
    - `exp` = now + `min(300 s, credential exp − now)`.
 8. Respond `200` with `{access_token, issued_token_type:
@@ -917,23 +946,28 @@ Being config, both deploy across environments.
 
 The core defines no ACL language for storages. The only policy vocabulary the LWS specifications
 define is the ODRL-based **access profile** of lws10-odrl-profile (core §10.3 until 3 December
-2026). **[D5]** The PDP uses that profile as *its own* policy model, so an access grant
-(lws10-access) maps 1:1 to stored policy, with no translation layer.
+2026), a valid ODRL profile since 15 December 2026 (#324). **[D5]** The PDP uses that profile as
+*its own* policy model: the unit it enforces is the profile's **permission** (§4.4), so each
+permission of the Agreements of an access grant (lws10-access) maps 1:1 to stored policy, with no
+translation layer. Until 15 December the unit was the `AccessPolicy` object, which a permission
+replaced (R6).
 
-**`lws_policy`** is a content entity, one row per `AccessPolicy` object.
+**`lws_policy`** is a content entity, one row per permission.
 
 | Field | Notes |
 |---|---|
 | `storage` | |
 | `source` | `controller` (a storage controller, implicit), `admin` (created in the Drupal UI) or `grant:{id}` (created by an access grant; deleted with it) |
 | `actions` | Subset of `read`, `modify`, `create`, `delete` |
-| `assignee` | Agent URI, or `http://xmlns.com/foaf/0.1/Agent` for the public. Optionally `http://www.w3.org/ns/auth/acl#AuthenticatedAgent` (extension, [§12](#12-spec-interpretation-decisions)). With `lws_agent_users`, also a Drupal role, as `https://site.example/lws/roles/{role}` ([§7.5](#75-lws_agent_users-lws-agents-as-drupal-users-optional-add-on)) |
-| `target_type` | `lws#StorageResource`, `lws#Container` or `lws#DataResource` |
-| `target_values` | Resource URIs, multiple, required ([§12](#12-spec-interpretation-decisions)) |
-| `constraints` | JSON list of `{leftOperand, operator, rightOperand}` |
+| `assignee` | Agent URI, or `http://xmlns.com/foaf/0.1/Agent` for the public, the ODRL PartyCollection of all agents. Optionally `http://www.w3.org/ns/auth/acl#AuthenticatedAgent` (extension, [§12](#12-spec-interpretation-decisions)). With `lws_agent_users`, also a Drupal role, as `https://site.example/lws/roles/{role}` ([§7.5](#75-lws_agent_users-lws-agents-as-drupal-users-optional-add-on)) |
+| `targets` | JSON list of targets (§8), at least one ([§12](#12-spec-interpretation-decisions)): the URI of a single container or data resource, which it applies to alone, or `{type: AssetCollection, source, refinement?}` for a container and everything in it at any depth [D6], refined by `format` and `type` (§10). Until R6, `target_type` (`lws#StorageResource`, `lws#Container` or `lws#DataResource`) and `target_values`, URIs that each covered what was below them; update 11006 rewrote them |
+| `constraints` | JSON list of `{leftOperand, operator, rightOperand}` (§9), right operands in their JSON-LD form |
 | `not_after` | Derived from `dateTime` `lteq`/`lt`. Lets cron purge expired policies; evaluation never relies on it. A big integer: it may lie past 2038 |
 
-**Evaluation** (`PolicyEvaluator::decide`):
+A permission's `assigner` is kept in its grant's document, not in the policy: an administrator's
+policies have none.
+
+**Evaluation** (`PolicyEvaluator::permits`, through `PolicyAccessDecision::decide`):
 
 ```
 decide(agent, action, resource):
@@ -944,43 +978,59 @@ decide(agent, action, resource):
   assignees = {agent.subject, foaf:Agent}
               ∪ {acl:AuthenticatedAgent if agent.isAuthenticated()}
               ∪ roleUris(user)                            -- empty without lws_agent_users
-  for each policy p in storage where action ∈ p.actions and p.assignee ∈ assignees:
-    if not targetMatches(p, resource): continue
+  for each permission p in storage where action ∈ p.actions and p.assignee ∈ assignees:
+    if no target of p covers the resource: continue
     if all constraints hold for (agent, resource, now):   → PERMIT
   → DENY
 
-targetMatches(p, resource):
-  kindOk = p.target_type is StorageResource
-           or (Container    and resource.kind == container)
-           or (DataResource and resource.kind == data)
-  scope  = { resource.uri } ∪ resource.ancestorUris        -- recursive over containment [D6]
-  return kindOk and (p.target_values ∩ scope ≠ ∅)
+covers(t, resource):
+  if t.uri == resource.uri:                       return refinements(t) hold   -- §8.1, §8.2
+  if t is an AssetCollection and t.uri ∈ resource.ancestorUris:                -- [D6]
+                                                  return refinements(t) hold
+  return false
 ```
 
-`create` is evaluated against the **target container**, and `kindOk` uses the container. The type
-and format of the resource being created are checked against the request's `Link` and
-`Content-Type` headers.
+`create` is evaluated against the **target container** (§5): a single container lets resources be
+created directly in it, the asset collection of a container in it or any container below it. The
+refinements of a collection are evaluated against the **resource being created**, whose type and
+format come from the request's `Link` and `Content-Type` headers. Until R6 a target type was
+checked against the container; a `type` refinement on `lws#Container` now lets only containers be
+created.
 
-**Constraints** (lws10-odrl-profile §8). All of them must hold. Every left operand must be
-supported, and unknown operands or operators fail closed.
+**Constraints** (lws10-odrl-profile §9) and **refinements** (§10). All of them must hold. Every
+left operand must be supported, and unknown operands or operators fail closed. A constraint applies
+to the request, a refinement to each member of an asset collection, the container too. The parser
+refuses `format` and `type` as constraints and `client`, `purpose` and `dateTime` as refinements;
+the policies stored before R6 may still have `format` and `type` constraints, which hold as
+refinements of every target would (update 11006 kept them, so that they permit what they did).
 
-| `leftOperand` | Value compared | Operators |
-|---|---|---|
-| `client` | Token `client_id` | `eq`, `neq`, `isAnyOf`, `isNoneOf` |
-| `format` | Resource media type; for `create`, the request `Content-Type` | `eq`, `neq`, `isAnyOf`, `isNoneOf` |
-| `type` | The resource's types: the LWS class plus user `rel="type"` | `eq` (contains), `isAnyOf`, `isAllOf`, `isNoneOf` |
-| `dateTime` | Request time, compared with an `xsd:dateTime` | `eq`, `lt`, `lteq`, `gt`, `gteq` |
-| `purpose` | **No request-time source in the core** → fail closed, unless a site configures a source, such as a token claim | `eq`, `isAnyOf` [D7] |
+| `leftOperand` | Of | Value compared | Right operand | Operators |
+|---|---|---|---|---|
+| `client` | constraint | Token `client_id` | a string, or a node object | `eq`, `neq`, `isAnyOf`, `isNoneOf` |
+| `purpose` | constraint | **No request-time source in the core** → fail closed, unless a site configures a source, such as a token claim | a node object | `eq`, `isAnyOf` [D7] |
+| `dateTime` | constraint | Request time | a value object of type `xsd:dateTime`, with a time zone | `eq`, `lt`, `lteq`, `gt`, `gteq` |
+| `format` | refinement | Resource media type; for `create`, the request `Content-Type` | a string | `eq`, `neq`, `isAnyOf`, `isNoneOf` |
+| `type` | refinement | The resource's types: the LWS class plus user `rel="type"` | a node object | `eq` (contains), `isAnyOf`, `isAllOf`, `isNoneOf` |
+
+A modification must satisfy a collection's refinements both before and after. A linkset write
+could change any type but the LWS class, so for it `eq`, `isAnyOf` and `isAllOf` hold only by the
+LWS class, which no write changes, and `isNoneOf` does not hold (fail closed).
 
 **Performance.** `forAgent()` loads the agent's candidate policies for a storage once per request,
 indexed by target URI. Each `decide()` is then a lookup of the resource URI and its ancestors (at
 most `depth + 1` hash lookups) plus the constraint checks. Nothing is cached across requests, so
-revocation takes effect immediately.
+revocation takes effect immediately. A listing reads a container's members without a check each
+when a permission's asset collection covers the container without refinements and its
+constraints hold (`readsSubtree()`); a search looks only where the agent's targets are, and
+anywhere when one is the root container's collection (`readableTargets()`).
 
 **Drupal UI.** A storage's `owner` (a Drupal user) and administrators manage policies
 under `/admin/content/lws/{storage}/access`:
 
-- a "Share" form (agent URI, actions, target, expiry);
+- a "Share" form (agent URI, actions, target URIs, kind, expiry, client): a URI that ends in a
+  slash, a container's, is its asset collection, others a single resource, and a kind other than
+  "containers and data resources" a `type` refinement (`Permission::document()`), as Drush's
+  `lws:policy:add` does;
 - a list of active grants and pending access requests, with Approve and Deny buttons. Approve
   creates an access grant.
 
@@ -991,15 +1041,24 @@ storage listings.
 
 | Endpoint | Who | Behaviour |
 |---|---|---|
-| `POST access/requests/` | Any authenticated agent | Validates JSON-LD in the LWS profile (or `application/lws+json`, `application/json`): the `@context` includes `https://www.w3.org/ns/lws/v1`; `type` ∋ `AccessRequest`; `storage` = this storage; `access` is a non-empty list of valid `AccessPolicy` objects; `assignee` = the requesting agent (lws10-odrl-profile §9). `201` + `Location`. Rate-limited and size-capped |
+| `POST access/requests/` | Any authenticated agent | Validates JSON-LD in the LWS profile (or `application/lws+json`, `application/json`): the `@context` includes `https://www.w3.org/ns/lws/v1` and, for the policies of the ODRL profile, `https://www.w3.org/ns/lws/odrl/v1` (lws10-odrl-profile §11; both are added when there is none); `type` ∋ `AccessRequest`; `storage` = this storage; `access` is a non-empty list of valid ODRL `Request`s of the profile (§4): a `profile` that includes `https://www.w3.org/TR/lws10-odrl-profile/`, a `uid` that is a URI if any, one or more permissions, and no prohibition, obligation, duty, or action, party, target or constraint for all its rules; every permission's `assignee` = the requesting agent (lws10-odrl-profile §13). `201` + `Location`. Rate-limited and size-capped |
 | `GET access/requests/[{id}]` | Controllers; the requester for their own | Listing or document (lws10-access §10) |
 | `DELETE access/requests/{id}` | Requester or controller | Cancels the request |
-| `POST access/grants/` | **Storage controllers only** (`Control`) | Validates the same way (`type` ∋ `AccessGrant`). Creates one `lws_policy` per `access` entry in the same transaction. `201` + `Location` |
-| `GET access/grants/[{id}]` | Controllers; assignees for their own. A client-constrained grant is hidden from other clients (lws10-odrl-profile §10) | Listing or document |
+| `POST access/grants/` | **Storage controllers only** (`Control`) | Validates the same way (`type` ∋ `AccessGrant`; each policy an `Agreement`, whose permissions each name their `assigner`, §7). Creates one `lws_policy` per permission in the same transaction. `201` + `Location` |
+| `GET access/grants/[{id}]` | Controllers; assignees for their own. A client-constrained grant is hidden from other clients (lws10-odrl-profile §14) | Listing or document |
 | `DELETE access/grants/{id}` | Controllers | Revokes the grant: deletes it and its policies atomically. Takes effect on the next request |
 
-Stored documents gain an `id`. Notifications (lws10-access §8, SHOULD) are sent when `lws_notify` is
-enabled (S6):
+Stored documents gain an `id`, and each policy without a `uid` one of the document's: `{id}#policy`,
+or `{id}#policy-1` and so on when there are several (ODRL requires a `uid` of every policy; a
+client cannot know the document's URI before it is made). Approving a request on the access page
+(`AccessRecords::approve()`) grants what it asks: each `Request` becomes an `Agreement` with a
+`uid` of the grant, and each permission's `assigner` is the one the request names if it controls
+the storage, or else the storage's first controller, or the storage URI when it has none
+([§12](#12-spec-interpretation-decisions) row 38). Documents in the form of the drafts before 15
+December 2026, with `AccessPolicy` items, are refused (`422`, with a hint); update 11006 rewrote
+those stored ([§10](#re-baselines), R6).
+
+Notifications (lws10-access §8, SHOULD) are sent when `lws_notify` is enabled (S6):
 
 - a `Create` activity for a new access request or grant, and a `Delete` when one is cancelled,
   answered or revoked, delivered to the `inbox` it names;
@@ -1018,21 +1077,26 @@ Since the drafts of 19 October 2026 a client finds the authorization server thro
 Protected Resource Metadata (RFC 9728), as the LWS OAuth Profile's Authorization Server Discovery describes.
 
 - **The challenge.** Every `401` in the LWS URL space carries
-  `WWW-Authenticate: Bearer resource_metadata="<URL>"` and the `lws#storage` link, now a MUST,
-  whose URI the client sends as the token request's `resource`
-  ([§6.3](#63-token-exchange-oauth-profile-525)).
-  The URL is that of the metadata **of the URL the client requested**: the origin of the base URL,
+  `WWW-Authenticate: Bearer realm="<storage URI>", resource_metadata="<URL>"` and the
+  `lws#storage` link (OAuth Profile §5.2.1; core §6.1.2 for the link). Since 15 December 2026 the
+  `realm` is required: the realm URI of the URL requested, which is the storage's, whose URI the
+  audience of a token for it includes. The client sends the URL it requested as the token
+  request's `resource`, and checks that the token's `aud` includes the realm
+  ([§6.3](#63-token-exchange-oauth-profile-525)); before, it sent the URI of the `lws#storage`
+  link, which the token endpoint still takes.
+  The metadata URL is that of the metadata **of the URL the client requested**: the origin of the base URL,
   `/.well-known/oauth-protected-resource`, the base URL's path, the path Drupal received (raw,
   still percent-encoded) and the query as sent (RFC 9728 §3.1). `LwsExceptionSubscriber` is the
   only place a challenge is made: `BearerChallenge::unauthorized()` formats it, and
   `LwsUrlGenerator::requestUri()` and `resourceMetadataUri()` build the URL. A rejected token adds
   `error` and `error_description`. A storage without an authorization server still answers `503`:
   there is no metadata to point to.
-- **Earlier drafts.** `as_uri` (the issuer) and `realm` (the storage URI) follow
-  `resource_metadata` while `lws_authz.settings:legacy_challenge` is on, the default; update 11005
-  turns it on for existing sites. The drafts let a challenge carry other parameters, and clients of
-  the drafts of 5 October 2026 look for these. `lws_authz` records the setting on the
-  `Authentication` outcome, so `lws` never reads `lws_authz`'s configuration.
+- **Earlier drafts.** `as_uri` (the issuer) follows `realm` and `resource_metadata` while
+  `lws_authz.settings:legacy_challenge` is on, the default; update 11005 turns it on for existing
+  sites. The drafts let a challenge carry other parameters, and clients of the drafts of 5 October
+  2026 look for it, with the `realm` they had too, of the same value (until R6 it followed only
+  with `as_uri`). `lws_authz` records the setting on the `Authentication` outcome, so `lws` never
+  reads `lws_authz`'s configuration.
 - **The document.** `GET` and `HEAD /.well-known/oauth-protected-resource{path}[?query]` answer
   `200` with `application/json`:
 
@@ -2708,6 +2772,89 @@ show `describedby` set by a client; both are left over from before #323.
     are inapplicable now: they set `describedby` through the linkset, which is refused (`409`), as
     #323 asks. Touchstone has no tests of #323 yet.
 
+**R6. The editor's drafts of 15 December 2026.** `w3c/lws-protocol` @ `c7e94f0`: two changes
+since R5, which leave LWS Core as it was but for one word (#325: a server conforms to the OAuth
+Profile's requirements for a *resource* server) and keep every section number of the documents
+they change, but for lws10-odrl-profile's.
+
+- **#325, the realm of a `401`** (LWS OAuth Profile §5.2.1, §5.2.5.1, §5.2.6.2;
+  [§6.7](#67-protected-resource-metadata-and-the-401-challenge)): the OAuth Profile no longer
+  depends on LWS Core. A challenge MUST carry `realm`, the realm URI of the URL requested, to
+  which the audience of a token for it is restricted; a client asks for a token with the URL it
+  requested as `resource`, and checks that the token's `aud` includes the realm, instead of
+  reading the storage description; the authorization server MUST work out the realm of the
+  `resource`, put it in `aud`, and refuse one of no realm it issues tokens for with
+  `invalid_target`.
+  - Every `401` names its storage as the realm (`BearerChallenge::unauthorized()`), first, as the
+    draft's example has it; `as_uri` alone is left to `lws_authz.settings:legacy_challenge`. The
+    `Link` to the storage stays, as core §6.1.2 asks of every `GET` and `HEAD`.
+  - The token endpoint (`TokenExchange::realm()`) takes any URL where a storage of the site that
+    trusts it serves something, or could, and the storage URI with or without its slash, which
+    clients of the earlier drafts send; the token's `aud` is the storage URI, the realm, whatever
+    form was sent (it was the `resource` as given). A fragment, a malformed path, or a place where
+    nothing can be is `invalid_target` ([§12](#12-spec-interpretation-decisions) row 37).
+  - Token validation did not change: `aud` must include the storage URI, the realm.
+- **#324, the access profile is a valid ODRL profile** (lws10-odrl-profile, whose sections are
+  renumbered: policies §4, actions §5, assignee §6, assigner §7, targets §8, constraints §9,
+  refinements §10, context §11, terms §12, security §13, privacy §14):
+  - **the policy model** ([§6.5](#65-policy-model-and-the-pdp)): the unit the PDP enforces is the
+    profile's permission (`Permission`, which replaced `AccessPolicy`), with targets (`Target`):
+    single resources, which cover themselves alone, a container without what it contains, and the
+    `AssetCollection`s of containers, which cover everything in them, refined by `format` and
+    `type` (`Constraint::REFINEMENTS`); constraints are on the `client`, the `purpose` and the
+    `dateTime` (`Constraint::CONSTRAINTS`). `lws_policy` keeps one permission, its targets in the
+    new JSON field `targets`;
+  - **the documents** ([§6.6](#66-access-requests-and-grants-lws10-access)): each item of an
+    `access` is an ODRL policy (`PolicyParser::parsePolicy()`), a `Request` or an `Agreement`,
+    with the profile's URI as its `profile`, a `uid` the server gives when there is none, and
+    permissions, which name their `assigner` in a grant; right operands in their JSON-LD form,
+    strictly; the `@context` includes `https://www.w3.org/ns/lws/odrl/v1`; and the access services
+    conform to `https://www.w3.org/TR/lws10-odrl-profile/`. Approving a request makes its
+    Requests the grant's Agreements, granted by the storage's controller (rows 38 to 46);
+  - **the administration**: the Share form, `lws:policy:add` and projections' public policies
+    make a container's URI its asset collection, and a kind a `type` refinement
+    (`Permission::document()`); the access page and `lws:policy:list` show targets and
+    refinements;
+  - **update 11006** (`EarlierProfile`) rewrote what was stored with the earlier profile: each
+    policy's target type and values became targets (a container's URI, or the storage's, the
+    collection of the container, or of the root; a data resource itself; a target type other than
+    StorageResource a type refinement), and its constraints their JSON-LD form, keeping `format`
+    and `type` as constraints, so that it permits what it did; each stored request and grant got
+    ODRL policies with `uid`s, the profile's context, and in a grant the controller who made it as
+    the assigner. The columns `target_type` and `target_values` were dropped. Documents in the
+    earlier form are refused now (row 43).
+
+  One permission does differ from the policy it was: one of a Container target type with
+  `create`, which let any resource be created in its containers, now lets only containers be
+  created there, as a `type` refinement judges the resource created (§10). A storage's
+  administrators can give such permissions again without the kind.
+
+**Not built:** the purpose of a request (D7); prohibitions, obligations and duties, which are
+refused (row 41). The step needs nothing new of `ebremer/lws-client`: the profile's terms are
+this module's own (`OdrlProfile`).
+
+- **Verified:**
+  - 823 tests pass on SQLite (`PolicyParserTest` and `EarlierProfileTest` are new, with
+    `ProfileUpdateTest`, which builds the schema and data of R5 and runs update 11006;
+    `PolicyEvaluatorTest`, `AccessServiceTest`, `PolicyAccessTest`, `TokenExchangeTest` and
+    `StorageAuthorizationTest` test the rest). `ProfileUpdateTest`, `AccessServiceTest`,
+    `PolicyAccessTest`, `HardeningTest`, `MoveTest`, `AuxiliaryDescriptionTest`, the type index and
+    search tests, `DeliveryTest` and `ProjectionTest`, 76 in all, pass on MySQL 8.4, MariaDB 11.8
+    and PostgreSQL 17; phpcs and phpstan (level 8) are clean;
+  - update 11006 on the development site, a site of R5 whose policies had each target type, the
+    storage URI and a `format` constraint among their targets, with an access request and a grant
+    of R5 added: the policies kept what they permit, the columns went without leftovers for field
+    purging, the documents became Requests and Agreements, and the request was then approved;
+  - Touchstone `7795d2a` (its D-0127 baseline, the specifications of 3 December, before both
+    changes), locally (`run-all.sh --no-build`, the target image built from this branch): run
+    `4c2c561a`, 205 passed, 11 failed, 46 inapplicable, against 235, 1 and 26 in R5. Every
+    difference is Touchstone's access grants and requests, still `AccessPolicy` objects of the
+    earlier profile, which are refused (`422`): seven tests of `access/` fail on them, three of
+    `core/notifications` and `index/` fail at the grant they begin with, and twenty more that set
+    up their access with a grant, or look for the earlier profile's URI in `conformsTo`, are
+    inapplicable. The one other failure is `move-preserves-identifier` (a SHOULD, by decision, row
+    22). Its challenge tests pass with the `realm`. Touchstone has no tests of #324 or #325 yet.
+
 ### Build order and milestones
 
 ```
@@ -2778,9 +2925,9 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | 3 | Identity hint | `Slug` honoured, sanitised and uniquified | The draft no longer names `Slug` (#224), but clients and Touchstone send it |
 | 4 | `PUT` to a missing resource | `404`; there is no create-by-PUT | §9.3 |
 | 5 | `If-Match` on writes | Optional (`require_if_match`, default **off**) | Spec SHOULD. *`lws-server` requires it (`428`)* |
-| 6 | Policy scope over containers | Recursive: a target URI covers its descendants [D6] | Mirrors subscription scope (§10.3.2); otherwise a container grant would grant only the listing |
+| 6 | Policy scope over containers | Recursive for the `AssetCollection` of a container, which covers its descendants [D6]; a single container's URI covers it alone | Since 15 December 2026 the profile says so itself (lws10-odrl-profile §8.1, §8.2). Before, a target URI covered its descendants, which mirrored subscription scope; update 11006 made such targets collections |
 | 7 | `purpose` constraint | Fails closed unless a purpose source is configured [D7] | The core defines no way for a request to state a purpose |
-| 8 | Grant without `target` | Refused (`422`) | The profile makes it OPTIONAL, but "everything" or "nothing" are both surprising. Same as `lws-server` |
+| 8 | Grant without `target` | Refused (`422`) | The profile has made `target` REQUIRED since 15 December 2026 (§8); before, it was OPTIONAL, but "everything" or "nothing" were both surprising. Same as `lws-server` |
 | 9 | Public and authenticated assignees | `foaf:Agent` (spec); `acl:AuthenticatedAgent` as an extension | The ODRL access profile names only `foaf:Agent` (lws10-odrl-profile §6; core §10.3.3 before 3 December 2026) |
 | 10 | OpenID `aud` must include the AS | Yes by default, relaxable per trusted issuer. `azp` must be among the audiences always | The suite requires the client in `aud` (a MUST since 3 December 2026, #315; a SHOULD before), and asks the issuer to add any other target audience, such as an AS; accepting any ID token lets any relying party replay it at this AS |
 | 11 | OpenID client | `azp` required | The suite says the ID token MUST use `azp` for the client |
@@ -2792,7 +2939,7 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | 17 | Drupal role assignees | Extension URIs `…/lws/roles/{role}` (with `lws_agent_users`) | The access profile allows any URI as an `assignee`; role membership stays inside Drupal and is never disclosed |
 | 18 | Containers in RDF media types | Only JSON-LD in the LWS profile (`application/lws+json` before 23 November 2026), and the same document as `application/lws+json` and as `application/json`. `text/turtle`, `application/trig`, `application/n-triples` and `application/n-quads` → `406`, in the profile or not. JSON-LD asked for only in other profiles, JSON-LD's own forms (`…/json-ld#compacted`) among them, is not chosen | The drafts require only JSON-LD in the LWS profile (LWS Profile, Content Negotiation), and a server must not choose an RDF media type it cannot produce the profile in. Turtle isomorphic to the JSON-LD needs a JSON-LD 1.1 processor, which this module does not have ([§1](#1-goals-and-non-goals)). *`lws-server` serves Turtle, N-Triples, RDF/XML, TriG and N-Quads in the profile, derived from the `lws+json` page* |
 | 19 | The LWS profile beyond containers | The notification service's listing and the access request and grant services, which are LWS containers, negotiate as containers do. Their entries, the type index and pages of search results are in no profile: JSON-LD asked for in one is not chosen for them, and none is named | The profile is defined for container representations, and lws10-index says a search's `ContainerPage` is not one. *`lws-server` does the same* |
-| 20 | `as_uri` and `realm` in challenges | Still sent, after `resource_metadata`, unless `lws_authz.settings:legacy_challenge` is off | The drafts of 19 October 2026 replaced them but allow other parameters, and clients of earlier drafts look for them. *`lws-server` does the same (`lws.oauth.legacy-challenge`)* |
+| 20 | `as_uri` in challenges | Still sent, after `realm` and `resource_metadata`, unless `lws_authz.settings:legacy_challenge` is off. `realm`, which went with it until R6, is required since 15 December 2026 | The drafts of 19 October 2026 replaced it but allow other parameters, and clients of earlier drafts look for it. *`lws-server` does the same (`lws.oauth.legacy-challenge`)* |
 | 21 | Protected resource metadata of URLs that name no protected resource | `404` for a path that names no storage, a storage without an authorization server, or a place where nothing can be; the same document for every other URL of a storage, whether anything is there or not | Storages are public, so the `404` reveals nothing, and within a storage nothing stored is looked up ([§6.7](#67-protected-resource-metadata-and-the-401-challenge)). *`lws-server` holds one storage, and answers every path alike* |
 | 22 | Identifiers of moved resources | Not preserved (`"preservesIdentifier": false`): the URI is the destination's and the name; the linkset URL stays | URIs are derived from paths, as in the draft's second example. *`lws-server` does the same* |
 | 23 | Former URIs | `301` to `GET`/`HEAD`, for an agent who may read the resource where it is now, even if it may not read where it was; otherwise as if nothing had moved. Kept until the resource or its storage is deleted; a resource made there takes the URI over | Moving Resources SHOULD `301`; Privacy Considerations: the same access control as the moved resource, or `404` |
@@ -2809,6 +2956,16 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | 34 | Operations on an auxiliary description | `GET`/`HEAD` and `PUT`, in `text/turtle` only; no `PATCH`, `POST` or `DELETE` (`405`) | §8.2 requires `text/turtle` and allows others; the operations on auxiliary resources are not specified yet (issue #322). A resource's description lives as long as the resource, so there is nothing to create or delete; `PUT` of an empty document empties it |
 | 35 | Exposed metadata | Not offered: no `ExposedMetadata` capability, and listings show no properties from descriptions | §8.2.1 is optional; its example is still to come, and the vocabulary gives `properties` the range `xsd:boolean` |
 | 36 | Links about other contexts in `Link` headers of writes | Ignored, on create and with `Prefer: set-linkset`, as before; a `PUT` with `set-linkset` keeps the resource's links about other contexts | Those forms set the resource's own metadata (§9.1, §9.3); links about other contexts are set in the linkset itself (§8.1.3) |
+| 37 | The realm of a URL | A storage is one realm: its URI, with its slash, is the realm URI of every URL in it. A token request's `resource` belongs to it when it is the storage URI (with or without its slash, as clients of the drafts before 15 December 2026 send) or a URL where the storage serves something or could, a query allowed; a fragment, a malformed path or a place where nothing can be → `invalid_target` | OAuth Profile §5.2.1 and §5.2.5.1 (#325) leave the realm to the server; the storage is what a token was for, and is the audience clients of every draft check. A place where nothing can be gets a `404`, never a `401` to name a realm |
+| 38 | The `assigner` of a grant made by approving a request | The request's own, if it is a controller of the storage; else the storage's first controller; else the storage URI. Update 11006 gave the grants made before R6 the controller who submitted them, or the same | An Agreement requires one (lws10-odrl-profile §7); a Drupal administrator who approves has no agent URI, and acts for the storage's controllers |
+| 39 | A policy without `uid` | Accepted; the server gives it `{document}#policy`, or `#policy-1` and so on for several. A `uid` a client gives is kept, but a grant made by approving a request gives its Agreements their own | ODRL requires a `uid` of every policy (§4.2 refers to it), and the examples derive it from the document's URI, which a client cannot know before the server makes it |
+| 40 | The storage URI as a target | As an asset collection's `source`, its root container: everything in the storage. As a single target, refused (`422`) | The storage URI names the storage description, which is no Storage Resource (§8); before R6 a target of the storage URI covered everything, and update 11006 made such targets the root's collection |
+| 41 | What a policy cannot say here | `prohibition`, `obligation` and `duty`, and an `action`, `assignee`, `assigner`, `target` or `constraint` given for all of a policy's rules, are refused (`422`) | The PDP enforces permissions alone, and fails closed: a prohibition or duty it ignored, or a policy-level constraint it did not apply, would grant more than the grantor meant (ODRL §2.7) |
+| 42 | Right operands | Strict: a node object for a `purpose` or `type` URI, a value object typed `xsd:dateTime` (or its IRI) with a time zone for a `dateTime`, a string for a `format`; for a `client`, a string, as the profile's example has it, or a node object. A URI as a plain string is refused where a node object is due | lws10-odrl-profile §9: a URI MUST be a node object, other values value objects; a string is an `xsd:string`, which an RDF reading would not compare with an IRI |
+| 43 | Documents of the access profile of earlier drafts | Refused (`422`, with a hint); those stored were rewritten by update 11006. Stored policies kept their `format` and `type` constraints, which hold as refinements of every target, so that they permit what they did; their documents have them as refinements of their collections | The profile of 3 December 2026 (`lws#AccessProfile`) is no longer defined, and the vocabulary dropped its terms (#324) |
+| 44 | `@context` of access requests and grants | Without one, both the LWS context and the profile's are added; one without the profile's → `422` | lws10-odrl-profile §11: a document whose policies use the profile MUST include both |
+| 45 | `create` on a single data resource | Accepted, and never permits a create | §5: for `create`, a single target MUST identify a container; nothing is created in a data resource, so the target simply covers no container |
+| 46 | `type` refinements on linkset writes | `eq`, `isAnyOf` and `isAllOf` hold by the resource's LWS class, which no write changes; anything else does not hold | The outcome of a linkset write is not known before it is made; the profile's kind restriction became a `type` refinement on the LWS class in R6, and a linkset write under one was allowed before |
 
 ---
 
@@ -2820,8 +2977,8 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | **D2** | URL layout | `{prefix}/{slug}/` storage, `…/root/` root, services beside the root |
 | **D3** | `PatchSupport` capability IRI | Same IRI as `lws-server` (`lws#PatchSupport`, not yet in the vocabulary); clients rely on `Accept-Patch` |
 | **D4** | LWS agents vs Drupal users | Agents are not users by default; the `lws_agent_users` add-on maps them (D15) |
-| **D5** | Policy model | The ODRL access profile (lws10-odrl-profile) *is* the policy model; grants map 1:1 to policies |
-| **D6** | Policy scope | Recursive over containment |
+| **D5** | Policy model | The ODRL access profile (lws10-odrl-profile) *is* the policy model; the permissions of a grant's Agreements map 1:1 to policies (since R6; its `AccessPolicy` objects before) |
+| **D6** | Policy scope | Recursive over containment, for the asset collection of a container (the profile's own, since R6) |
 | **D7** | `purpose` | Fail closed |
 | **D8** | Hosting | Recommend a separate cookie-less hostname for LWS; always send `CSP: sandbox` |
 | **D9** | PHP LWS client | Runtime dependency for primitives, with upstream additions: `JsonPatch::apply`, RSA verification, `WebhookSigner`, Packagist. **Decided: reuse** (Q4) |
@@ -2869,15 +3026,15 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 
 ## Appendix A: Core MUST checklist
 
-Each MUST in LWS Core (the editor's draft of 2026-12-14, after the WD of 2026-12-03), the LWS OAuth Profile, the LWS Access Requests and Grants and the LWS ODRL Access Profile (EDs as of 2026-12-14) that falls on a server, and the step that delivers it.
+Each MUST in LWS Core (the editor's draft of 2026-12-14, after the WD of 2026-12-03), the LWS OAuth Profile, the LWS Access Requests and Grants and the LWS ODRL Access Profile (EDs as of 2026-12-15) that falls on a server, and the step that delivers it.
 
 | § | Requirement | Step |
 |---|---|---|
-| OAuth Profile 5.2.1 | `401` carries `WWW-Authenticate` with `resource_metadata` (RFC 9728), the URL of the protected resource metadata of the URL requested, which names an authorization server, and a `Link` to the storage (drafts of 19 October 2026; `as_uri` and `realm` before) | A1, [§6.7](#67-protected-resource-metadata-and-the-401-challenge) |
+| OAuth Profile 5.2.1 | `401` carries `WWW-Authenticate` with `realm`, an absolute URI, the realm URI of the URL requested (#325, R6), and `resource_metadata` (RFC 9728), the URL of the protected resource metadata of the URL requested, which names an authorization server (drafts of 19 October 2026; `as_uri` and `realm` before). The `Link` to the storage, which it required from 19 October to 15 December 2026, is core §6.1.2's | A1, R6, [§6.7](#67-protected-resource-metadata-and-the-401-challenge) |
 | OAuth Profile 5.2.4 | AS metadata (RFC 8414) at `/.well-known/lws-configuration`; the `https` subject identifier type supported, and `"https"` in `subject_identifier_types_supported` (#312, R4) | A2, R4 |
-| OAuth Profile 5.2.5.1 | Token endpoint supports token exchange; `resource` required and must be a known, trusted storage; all presented tokens validated | A2 |
+| OAuth Profile 5.2.5.1 | Token endpoint supports token exchange; `resource` required: the URL requested, whose realm the server works out and puts in `aud`, refusing one of no realm it issues tokens for with `invalid_target` (RFC 8707; #325, R6; a known, trusted storage before); all presented tokens validated | A2, R6 |
 | OAuth Profile 5.2.5.2 | RFC 6749 §5.1 response; RFC 9068 token with `sub`, `iss`, `client_id`, `aud`, `exp`, `iat`, `jti`; §5.2 errors | A2 |
-| OAuth Profile 5.2.6.2 | Signature (from `jwks_uri`, key rotation), `iss`, `aud` including the storage URI (a single `aud` before 19 October 2026), `exp`/`nbf`/`iat`; `401` with `resource_metadata` and `error` on failure; deny when policy forbids | A1, A3 |
+| OAuth Profile 5.2.6.2 | Signature (from `jwks_uri`, key rotation), `iss`, `aud` including the realm URI of the target, the storage URI (a single `aud` before 19 October 2026), `exp`/`nbf`/`iat`; `401` with a conforming challenge, `realm` and `resource_metadata` (R6), and `error` on failure; deny when policy forbids | A1, A3, R6 |
 | 5.1.1 | Description: `id` = storage URI, `type` ∋ `Storage`, `service` with `StorageRoot` | S1 |
 | 5.1.2 | `Link rel="…lws#storage"` on every `GET`/`HEAD`; storage URI returns `application/cid` (`application/lws+cid` before 23 November 2026, R3) | S1, R3 |
 | 5.1.5 | `@context` begins `[cid/v1, lws/v1]` | S1 |
@@ -2894,6 +3051,6 @@ Each MUST in LWS Core (the editor's draft of 2026-12-14, after the WD of 2026-12
 | 9.4 | Atomic removal from the parent; non-empty container without recursion → `409`; `204`; `403` vs `401` | S2, A1 |
 | 9.5 (Moving Resources) | A storage that lets clients move resources describes `MoveResource` (`appliesTo`, `preservesIdentifier`); one that does not refuses a change of `up`. The destination is an existing container; no cycles; atomic; delete on the resource (recursively for a container) and create in the destination authorized first; content and user metadata kept; `200` with the linkset and `Content-Location` when the identifier changes; one `Move` with `origin` and `target` | R1, [§5.8](#58-moving-resources) |
 | 10.x | `NotificationService`, data model, authorization at subscription and at delivery (if advertised) | S6 |
-| lws10-access 4–8 | Services advertised; `Location` on `POST`; JSON-LD serialization (core §10 before 3 December 2026, R4) | A4 |
-| lws10-odrl-profile 4–8 | Actions and constraints supported (if advertised) (core §10.3 before 3 December 2026, R4) | A3, A4 |
+| lws10-access 4–8 | Services advertised, conforming to the profile by its URI (R6); `Location` on `POST`; JSON-LD serialization, with the LWS context and the profile's (R6) (core §10 before 3 December 2026, R4) | A4, R6 |
+| lws10-odrl-profile 4–11 | Each item of `access` an ODRL `Request` or `Agreement` of the profile, with permissions; an Agreement's permissions name their `assigner`; the actions `read`, `modify`, `create` and `delete`; targets that are single resources or the `AssetCollection`s of containers; the constraints `client`, `purpose` and `dateTime`, and the refinements `format` and `type`, all of which must hold; right operands in their JSON-LD form; both contexts (if advertised) (#324, R6; `AccessPolicy` objects before, and core §10.3 before 3 December 2026, R4) | A3, A4, R6 |
 | 11.1 | Description serializable as `application/cid`; containers support JSON-LD in the LWS profile, naming the profile in `Content-Type` (`application/lws+json` before 23 November 2026, R3); an RDF media type with the LWS profile is chosen only if the server produces the profile in it, and then names it (`lws+json`/`ld+json`/`json` equivalence before 19 October 2026); pagination `first`, `next`, `200` | S1, S3 |
