@@ -152,7 +152,7 @@ final class OutboundHttp {
     if ($pin !== NULL) {
       $options['curl'][CURLOPT_RESOLVE] = [$pin];
     }
-    $sink = new CappedStream(Utils::streamFor(fopen('php://temp', 'w+b')), self::MAX_BYTES);
+    $sink = new CappedStream(Utils::streamFor(Utils::tryFopen('php://temp', 'w+b')), self::MAX_BYTES);
     $options['sink'] = $sink;
     try {
       $response = $this->client->request($method, $url, $options);

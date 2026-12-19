@@ -23,7 +23,14 @@ services:
 
   lws_agent_users.pruner:
     class: Drupal\lws_agent_users\Pruner
-    arguments: ['@entity_type.manager', '@config.factory', '@datetime.time', '@messenger', '@logger.channel.lws_agent_users']
+    arguments:
+      - '@entity_type.manager'
+      - '@config.factory'
+      - '@datetime.time'
+      - '@messenger'
+      - '@logger.channel.lws_agent_users'
+      # Since Drupal 11.5; user_cancel() before it.
+      - '@?Drupal\user\AccountCancellation'
   Drupal\lws_agent_users\Pruner: '@lws_agent_users.pruner'
 
   lws_agent_users.blocked_agent_subscriber:

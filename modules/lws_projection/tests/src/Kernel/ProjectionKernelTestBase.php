@@ -11,6 +11,7 @@ use Drupal\lws_projection\Projector;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\RoleInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -59,10 +60,19 @@ abstract class ProjectionKernelTestBase extends LwsStorageKernelTestBase {
     $this->installSchema('node', ['node_access']);
     $this->installConfig(['user', 'node']);
     $this->container->get('node.grant_storage')->writeDefault();
-    user_role_grant_permissions(RoleInterface::ANONYMOUS_ID, ['access content']);
+    $this->visitors()->grantPermission('access content')->save();
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
     $this->projector = $this->container->get('lws_projection.projector');
+  }
+
+  /**
+   * The role of visitors.
+   */
+  protected function visitors(): RoleInterface {
+    $role = Role::load(RoleInterface::ANONYMOUS_ID);
+    $this->assertInstanceOf(RoleInterface::class, $role);
+    return $role;
   }
 
   /**

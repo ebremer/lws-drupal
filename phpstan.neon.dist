@@ -8,3 +8,9 @@ parameters:
     - .ddev (?)
     - vendor (?)
     - web (?)
+  ignoreErrors:
+    # A class of Drupal 11.5, which earlier versions do without.
+    -
+      identifier: class.notFound
+      path: modules/lws_agent_users/src/Pruner.php
+      reportUnmatched: false

@@ -20,6 +20,7 @@ use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\RejectedPromise;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -100,24 +101,10 @@ abstract class NotifyKernelTestBase extends LwsStorageKernelTestBase {
    */
   protected function installMocks(): void {
     $handler = function (RequestInterface $request): PromiseInterface {
-      $url = (string) $request->getUri();
-      $answers = $this->answers[$url] ?? [];
-      $status = array_shift($answers) ?? 202;
-      $this->answers[$url] = $answers;
-      $headers = [];
-      foreach ($request->getHeaders() as $name => $values) {
-        $headers[strtolower($name)] = implode(', ', $values);
-      }
-      $this->deliveries[] = [
-        'url' => $url,
-        'headers' => $headers,
-        'body' => (string) $request->getBody(),
-        'status' => $status,
-      ];
-      if ($status === 0) {
-        return new RejectedPromise(new ConnectException('Connection refused', $request));
-      }
-      return new FulfilledPromise(new GuzzleResponse($status));
+      $response = $this->answer($request);
+      return $response === NULL
+        ? new RejectedPromise(new ConnectException('Connection refused', $request))
+        : new FulfilledPromise($response);
     };
     $this->container->set('http_client', new Client(['handler' => HandlerStack::create($handler)]));
     $this->container->set('lws.host_resolver', new class implements HostResolverInterface {
@@ -160,6 +147,30 @@ abstract class NotifyKernelTestBase extends LwsStorageKernelTestBase {
       }
 
     });
+  }
+
+  /**
+   * An inbox's answer to a delivery, which it notes.
+   *
+   * @return \Psr\Http\Message\ResponseInterface|null
+   *   The response; NULL when the connection is refused.
+   */
+  private function answer(RequestInterface $request): ?ResponseInterface {
+    $url = (string) $request->getUri();
+    $answers = $this->answers[$url] ?? [];
+    $status = array_shift($answers) ?? 202;
+    $this->answers[$url] = $answers;
+    $headers = [];
+    foreach ($request->getHeaders() as $name => $values) {
+      $headers[strtolower($name)] = implode(', ', $values);
+    }
+    $this->deliveries[] = [
+      'url' => $url,
+      'headers' => $headers,
+      'body' => (string) $request->getBody(),
+      'status' => $status,
+    ];
+    return $status === 0 ? NULL : new GuzzleResponse($status);
   }
 
   /**
