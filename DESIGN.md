@@ -2902,7 +2902,8 @@ needs nothing new of `ebremer/lws-client`.
     `AccessServiceTest` already did). `StorageHttpTest`, `SubscriptionServiceTest`, `TypeSearchTest`,
     `AccessServiceTest`, `ResourceMetadataTest`, `MoveTest`, `ProjectionTest` and both
     `DeliveryTest`s, 102 in all, pass on MySQL 8.4, MariaDB 11.8 and PostgreSQL 17; phpcs and phpstan
-    (level 8) are clean;
+    (level 8) are clean on Drupal 11.4.8. On 11.5, which CI had built with since R5, phpstan was not:
+    see below;
   - Touchstone `1ca64bf` (its D-0133 baseline, these specifications, 273 tests), locally
     (`run-all.sh --no-build`, the target image built from this tree): run `f0b988b5` is conformant,
     252 passed, 1 failed, 20 inapplicable. Its four new tests of #317 pass
@@ -2911,6 +2912,25 @@ needs nothing new of `ebremer/lws-client`.
     its tests of #323, #324 and #325, which R5 and R6 had none of. The one failure is
     `move-preserves-identifier` (a SHOULD, by decision, row 22); the inapplicable tests are of
     options not offered here, such as SAML, exposed metadata and containers in Turtle.
+
+**After R7: Drupal 11.5.** CI builds its site with the newest Drupal 11, and 11.5 came with Guzzle 8
+and deprecations that phpstan reported, so its PHP 8.3 and 8.4 jobs failed from R5 on, before their
+tests; the jobs on MySQL, MariaDB and PostgreSQL passed. The module runs on 11.3 and up as before:
+
+- `Pruner` cancels accounts with core's `AccountCancellation` service where there is one, from 11.5
+  on, and with `user_cancel()`, which it replaced, before (`DeprecationHelper`);
+- `OutboundHttp` opens its buffer with Guzzle's `Utils::tryFopen()`, which throws when it cannot;
+- the tests change roles with `grantPermission()` and `revokePermission()`, and their mock HTTP
+  handlers answer with the interface's type.
+- **Left to do, before Drupal 13:** 11.5 also deprecates committing a transaction by letting its
+  object go out of scope, for `Transaction::commitOrRelease()`. `StorageManager`, `AccessRecords` and
+  `Indexer` do that, which shows as a notice in the tests and fails none.
+- **Verified:** phpcs and phpstan (level 8) are clean and all 823 tests pass on SQLite, on Drupal
+  11.5.1 (Guzzle 8.8) with PHP 8.3 and 8.4, and on Drupal 11.4.8 (Guzzle 7.15) with PHP 8.3.
+  `PruningTest` deletes accounts by the service on 11.5 and by `user_cancel()` on 11.4. With the real
+  client and network, `OutboundHttp` behaves the same on both versions of Guzzle: a redirect is
+  followed, a body over the limit is cut off, HTTP and private addresses are refused, and the
+  connection goes to the pinned address.
 
 ### Build order and milestones
 

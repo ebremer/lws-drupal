@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -95,12 +96,7 @@ final class OpenIdTest extends LwsStorageKernelTestBase {
     ]);
     $this->subject(self::CID_URL, [self::OP, self::RSA_OP]);
 
-    $handler = function (RequestInterface $request): FulfilledPromise {
-      $url = (string) $request->getUri();
-      $this->fetched[] = $url;
-      [$status, $body] = $this->documents[$url] ?? [404, ''];
-      return new FulfilledPromise(new GuzzleResponse($status, ['Content-Type' => 'application/json'], $body));
-    };
+    $handler = fn (RequestInterface $request): FulfilledPromise => new FulfilledPromise($this->answer($request));
     $this->container->set('http_client', new Client(['handler' => HandlerStack::create($handler)]));
     $this->container->set('lws.host_resolver', new class implements HostResolverInterface {
 
@@ -112,6 +108,16 @@ final class OpenIdTest extends LwsStorageKernelTestBase {
       }
 
     });
+  }
+
+  /**
+   * Answers a request with the document at its URL, and notes the URL.
+   */
+  private function answer(RequestInterface $request): ResponseInterface {
+    $url = (string) $request->getUri();
+    $this->fetched[] = $url;
+    [$status, $body] = $this->documents[$url] ?? [404, ''];
+    return new GuzzleResponse($status, ['Content-Type' => 'application/json'], $body);
   }
 
   /**

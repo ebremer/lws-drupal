@@ -6,7 +6,6 @@ namespace Drupal\Tests\lws_projection\Kernel;
 
 use Drupal\Core\Form\FormState;
 use Drupal\lws_projection\Entity\Projection;
-use Drupal\user\RoleInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -64,11 +63,11 @@ final class ProjectionChangesTest extends ProjectionKernelTestBase {
     $hello = $this->node('article', 'Hello');
     $this->projection();
     $this->runQueue();
-    user_role_revoke_permissions(RoleInterface::ANONYMOUS_ID, ['access content']);
+    $this->visitors()->revokePermission('access content')->save();
     $this->assertSame(200, $this->read($hello)->getStatusCode(), 'Until the sync runs.');
     $this->runQueue();
     $this->assertSame(404, $this->read($hello)->getStatusCode());
-    user_role_grant_permissions(RoleInterface::ANONYMOUS_ID, ['access content']);
+    $this->visitors()->grantPermission('access content')->save();
     $this->runQueue();
     $this->assertSame(200, $this->read($hello)->getStatusCode());
   }
