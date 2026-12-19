@@ -22,7 +22,9 @@ interface StorageServiceInterface {
    *   The storage slug.
    *
    * @return list<array<string, mixed>>
-   *   Service objects, each with at least "type" and "serviceEndpoint".
+   *   Service objects, each with at least "type" and "serviceEndpoint", and
+   *   with a "conformsTo", the list of the URIs of the specifications that
+   *   define the service, unless they have none (LWS Core §5.1.4, §5.1.5).
    */
   public function services(string $storageUri, string $slug): array;
 

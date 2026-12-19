@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\lws_notify;
 
 use Drupal\lws\Routing\LwsUrlGenerator;
+use Drupal\lws\Storage\Specification;
 use Drupal\lws\Storage\StorageKeysInterface;
 use Drupal\lws\Storage\StorageServiceInterface;
 use Drupal\lws_authz\Server\SigningKeys;
@@ -15,7 +16,8 @@ use Psr\Log\LoggerInterface;
 /**
  * Advertises a storage's notification service and its webhook keys.
  *
- * The service (LWS Core §10.1) offers WebhookSubscription. The keys that sign
+ * The service (LWS Core §10.1) offers WebhookSubscription, and conforms to the
+ * suite that defines it (lws10-notifications-webhook §9). The keys that sign
  * deliveries are the storage's verification methods, referenced from
  * "authentication", with the ID {storage}#{kid}
  * (lws10-notifications-webhook): the site's key, in each storage's
@@ -39,6 +41,7 @@ final class NotificationServices implements StorageServiceInterface, StorageKeys
         'type' => ServiceType::NOTIFICATION,
         'serviceEndpoint' => $this->urls->notificationsUri($slug),
         'subscriptionType' => SubscriptionParser::TYPES,
+        'conformsTo' => [Specification::NOTIFICATIONS_WEBHOOK],
       ],
     ];
   }

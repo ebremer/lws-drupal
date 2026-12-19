@@ -34,6 +34,7 @@ final class SubscriptionServiceTest extends NotifyKernelTestBase {
       'type' => 'NotificationService',
       'serviceEndpoint' => self::STORAGE . 'notifications/',
       'subscriptionType' => ['WebhookSubscription'],
+      'conformsTo' => ['https://www.w3.org/TR/lws10-notifications-webhook/'],
     ], $description['service']);
     $this->assertCount(1, $description['verificationMethod']);
     $method = $description['verificationMethod'][0];
