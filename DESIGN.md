@@ -8,7 +8,7 @@ specifications define around them.
 |---|---|
 | **Status** | Draft for review. Nothing is implemented yet |
 | **Date** | 2026-10-07 |
-| **Spec baseline** | The drafts of **15 December 2026**, the text of `w3c/lws-protocol` @ `c7e94f0`: LWS Core's **editor's draft of 14 December 2026** (`dee55cc`, #323: a Metadata section of its own, with the auxiliary description resource), after the W3C Working Draft of 3 December 2026 ([`WD-lws10-core-20261203`](https://www.w3.org/TR/2026/WD-lws10-core-20261203/), `c301ba4`); the LWS OAuth Profile of 15 December (#325: the realm of a `401`); the LWS ODRL Access Profile of 15 December (#324: a valid ODRL profile), with the LWS Access Requests and Grants; and the other companion drafts as they stood at that commit; see [§2](#2-specification-baseline) |
+| **Spec baseline** | The specifications of **18 December 2026**, the text of `w3c/lws-protocol` @ `e72696c`: LWS Core's **W3C Working Draft of 18 December 2026** ([`WD-lws10-core-20261218`](https://www.w3.org/TR/2026/WD-lws10-core-20261218/), #317: services name the specifications they implement in `conformsTo`); the webhook notification suite of 18 December (#317: its URI); the LWS OAuth Profile of 15 December (#325: the realm of a `401`); the LWS ODRL Access Profile of 15 December (#324: a valid ODRL profile), with the LWS Access Requests and Grants; and the other companion drafts as they stood at that commit; see [§2](#2-specification-baseline) |
 | **Target platform** | Drupal `^11.3` (PHP 8.3+, Symfony 7). Avoids APIs deprecated for Drupal 12 |
 | **How to review** | Decisions that need your sign-off are tagged **[D1]…[D15]** and gathered in [§13](#13-decisions-for-review). Open questions are in [§14](#14-open-questions) |
 
@@ -70,22 +70,32 @@ These may become later steps; see [§14](#14-open-questions).
 
 | Document | Version used | Module |
 |---|---|---|
-| [lws10-core](https://w3c.github.io/lws-protocol/lws10-core/) | **ED @ `dee55cc`, 14 December 2026** (#323: a Metadata section of its own, §8, before Operations, so every section from Operations on is numbered one higher; the auxiliary description resource; read-only server-managed links). Before it [WD 2026-12-03](https://www.w3.org/TR/2026/WD-lws10-core-20261203/) (`c301ba4`: Access Requests and Grants moved out to the two documents below; JSON-LD in the LWS profile, `application/cid` and representations since 23 November) | `lws_storage`, `lws_authz` |
+| [lws10-core](https://w3c.github.io/lws-protocol/lws10-core/) | **[WD 2026-12-18](https://www.w3.org/TR/2026/WD-lws10-core-20261218/)** (`e72696c`, #317: `conformsTo`, the URIs of the specifications a service or capability implements, required of the `StorageRoot`; its section, Specification Versions, is §5.1.5, so the description's representation is §5.1.6). Before it the ED of 14 December 2026 (`dee55cc`, #323: a Metadata section of its own, §8, before Operations, so every section from Operations on is numbered one higher; the auxiliary description resource; read-only server-managed links), and [WD 2026-12-03](https://www.w3.org/TR/2026/WD-lws10-core-20261203/) (`c301ba4`: Access Requests and Grants moved out to the two documents below; JSON-LD in the LWS profile, `application/cid` and representations since 23 November) | `lws_storage`, `lws_authz` |
 | [lws10-oauth](https://w3c.github.io/lws-protocol/lws10-oauth/) | **ED @ `44b0657`, 15 December 2026** (#325: no longer depends on LWS Core; a `401`'s challenge MUST carry a `realm`, the realm URI, which a token's `aud` includes; a token request's `resource` is the URL requested, whose realm the authorization server works out, `invalid_target` otherwise; "storage server" is now "resource server"; numbering unchanged). Before it `c301ba4` (core's Authentication §4 and Authorization §5, with their numbering, since 23 November; a server MUST conform to it, as a resource server since #325. #312: an authorization server MUST support the `https` subject identifier type, and list it) | `lws_authz` |
-| [lws10-access](https://w3c.github.io/lws-protocol/lws10-access/) | **ED @ `c7e94f0`, 15 December 2026** (#324: its examples are ODRL policies of the profile; `conformsTo` names the profile by `https://www.w3.org/TR/lws10-odrl-profile/`; an access profile MAY define a context of its own; numbering unchanged). Before it `c301ba4` (new: core's §10 but the access profile, word for word: discovery §4, data model §5, serialization §6, protocol §7, notifications §8, and the security and privacy considerations, §9 and §10, that were core §15.2 and §16.1) | `lws_authz`, `lws_notify` |
+| [lws10-access](https://w3c.github.io/lws-protocol/lws10-access/) | **ED @ `c7e94f0`, 15 December 2026**; `e72696c` changed only an example, whose `StorageRoot` has a `conformsTo` (#324: its examples are ODRL policies of the profile; `conformsTo` names the profile by `https://www.w3.org/TR/lws10-odrl-profile/`; an access profile MAY define a context of its own; numbering unchanged). Before it `c301ba4` (new: core's §10 but the access profile, word for word: discovery §4, data model §5, serialization §6, protocol §7, notifications §8, and the security and privacy considerations, §9 and §10, that were core §15.2 and §16.1) | `lws_authz`, `lws_notify` |
 | [lws10-odrl-profile](https://w3c.github.io/lws-protocol/lws10-odrl-profile/) | **ED @ `c7e94f0`, 15 December 2026** (#324: a valid ODRL profile, identified by `https://www.w3.org/TR/lws10-odrl-profile/`: each item of an `access` is an ODRL Policy, a `Request` or an `Agreement`, with a `uid`, the profile and permissions, §4; actions §5; assignee §6; assigner, required in an Agreement, §7; targets, single resources or the `AssetCollection` of a container, §8; constraints, `client`, `purpose` and `dateTime`, §9; refinements of collections, `format` and `type`, §10; a JSON-LD context of its own, `https://www.w3.org/ns/lws/odrl/v1`, §11; its terms §12; security §13; privacy §14). Before it `c301ba4` (new: core's §10.3, the access profile, word for word: types §4, actions §5, assignee §6, targets §7, constraints §8) | `lws_authz` |
 | [lws10-authn-ssi-cid](https://www.w3.org/TR/lws10-authn-ssi-cid/) | WD 2026-11-16 (wording only since 2026-09-21, terms from the OAuth Profile; covers `did:key` and `did:web` subjects) | `lws_authz` |
 | [lws10-authn-openid](https://www.w3.org/TR/lws10-authn-openid/) | **WD 2026-12-03** (#315: the ID Token's `aud` MUST include the client identifier; wording only from 2026-08-03 to 2026-11-16) | `lws_authz` |
 | [lws10-authn-saml](https://www.w3.org/TR/lws10-authn-saml/) | WD 2026-11-16 (wording and the example's XML only since 2026-08-03) | `lws_authz` (later step) |
 | lws10-authn-ssi-did-key | Discontinued 2026-09-18; subsumed by SSI-CID | not implemented on its own |
-| [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/) | ED @ `c301ba4`, unchanged since `81768d3` (deliveries and subscriptions in JSON-LD in the LWS profile) | `lws_notify` |
-| [lws10-index](https://w3c.github.io/lws-protocol/lws10-index/) | ED @ `c301ba4`, unchanged since `81768d3` (the type index and search results in JSON-LD in the LWS profile) | `lws_index` |
-| [lws10-vocab](https://w3c.github.io/lws-protocol/lws10-vocab/) | `vocabulary.yml` @ `c7e94f0` (#324 drops `AccessProfile` and `AccessPolicy` and the ODRL properties, and defines `create` and `client` by the ODRL profile; #323 adds the `ExposedMetadata` capability and its `properties`, which this server does not offer; `Representation` and `representations` since `81768d3`; `StorageResource`, `MoveResource`, `appliesTo` and `preservesIdentifier` since `9a08ff6`) | `lws` |
+| [lws10-notifications-webhook](https://w3c.github.io/lws-protocol/lws10-notifications-webhook/) | **ED @ `e72696c`, 18 December 2026** (#317: its URI, `https://www.w3.org/TR/lws10-notifications-webhook/`, which a `NotificationService` that offers `WebhookSubscription` SHOULD name in `conformsTo`, in a new §9, so that Security Considerations is §10). Before it `81768d3` (deliveries and subscriptions in JSON-LD in the LWS profile) | `lws_notify` |
+| [lws10-index](https://w3c.github.io/lws-protocol/lws10-index/) | ED @ `e72696c`, unchanged since `81768d3` (the type index and search results in JSON-LD in the LWS profile) | `lws_index` |
+| [lws10-vocab](https://w3c.github.io/lws-protocol/lws10-vocab/) | `vocabulary.yml` @ `e72696c` (#317 gives `dcterms:conformsTo` the range `IRI`, so the context reads its values as IRIs; #324 drops `AccessProfile` and `AccessPolicy` and the ODRL properties, and defines `create` and `client` by the ODRL profile; #323 adds the `ExposedMetadata` capability and its `properties`, which this server does not offer; `Representation` and `representations` since `81768d3`; `StorageResource`, `MoveResource`, `appliesTo` and `preservesIdentifier` since `9a08ff6`) | `lws` |
 
-Section numbers below (§5.2.1 and so on) are those of the core editor's draft of 14 December 2026;
+Section numbers below (§5.1.4 and so on) are those of the core Working Draft of 18 December 2026;
 those of the LWS OAuth Profile (authentication and authorization), `lws10-access` (access
 requests and grants) and `lws10-odrl-profile` (access policies) name their document, and are
 those of their drafts of 15 December 2026.
+
+The **18 December change that matters here** (step R7), #317, the **versions of the
+specifications** a storage implements (§5.1.5):
+
+- the `StorageRoot` service MUST have a **`conformsTo`** that lists
+  `https://www.w3.org/TR/lws10-core/`, and every other service SHOULD have one that names the
+  specifications that define it; a capability MAY. Each URI is one version of one specification, a
+  W3C specification's the URI of its latest version; a later version gets another, listed beside it;
+- a notification suite defines the URI that identifies it; the webhook suite's is
+  `https://www.w3.org/TR/lws10-notifications-webhook/`.
 
 The **15 December changes that matter here** (step R6):
 
@@ -615,7 +625,8 @@ Each tagged service contributes a `service` entry, and optionally `capability` e
     "preservesIdentifier": false
   }],
   "service": [
-    {"type": "StorageRoot", "serviceEndpoint": "https://site.example/lws/alice/root/"},
+    {"type": "StorageRoot", "serviceEndpoint": "https://site.example/lws/alice/root/",
+     "conformsTo": ["https://www.w3.org/TR/lws10-core/"]},
     {"type": "AccessRequestService", "serviceEndpoint": "https://site.example/lws/alice/access/requests/",
      "conformsTo": ["https://www.w3.org/TR/lws10-odrl-profile/"]},
     {"type": "AccessGrantService", "serviceEndpoint": "https://site.example/lws/alice/access/grants/",
@@ -629,6 +640,13 @@ Each tagged service contributes a `service` entry, and optionally `capability` e
 `https://www.w3.org/ns/lws#PatchSupport`, so the two servers advertise patch support identically.
 That term is **not** defined in `lws10-vocab` yet, and it changes if the working group mints a
 different one. Clients must not depend on it; `Accept-Patch` is the normative signal.
+
+Each service names the specifications that define it, and so their versions, in `conformsTo`
+(§5.1.5, since 18 December 2026): the `StorageRoot` LWS Core, as it must; the `NotificationService`
+the webhook suite; the `TypeIndexService` and `TypeSearchService` lws10-index; and the access
+services the ODRL access profile ([§12](#12-spec-interpretation-decisions) rows 47 and 48). The URIs
+are the constants of `Drupal\lws\Storage\Specification`, and the access profile's is
+`OdrlProfile::URI`. The capabilities have none (row 49).
 
 The `MoveResource` capability is a term of the `lws/v1` context. It names the kinds of resource
 `lws_storage.settings:move_applies_to` lets clients move, and is left out when that names none,
@@ -1144,7 +1162,7 @@ are described briefly here; each gets its own design note when it starts.
 ### 7.1 `lws_notify`: notifications (§10) and the webhook suite
 
 - **Discovery.** `NotificationService` at `{s}/notifications/`, with `subscriptionType:
-  ["WebhookSubscription"]`.
+  ["WebhookSubscription"]` and the webhook suite's URI in `conformsTo` (§5.1.5, since R7).
 - **Subscriptions.** `POST` (JSON-LD in the LWS profile, or `application/lws+json`: `type`, `topic[]`, `inbox`, `expires`) → `201`
   with `Location` and `{type, subscription, expires}`.
   - The subscriber must be able to read every topic (§10.3.3), through its client.
@@ -1746,7 +1764,7 @@ The MySQL, MariaDB and PostgreSQL CI followed after S7 ("After S7: the database 
 **S6. Notifications (`lws_notify`).**
 
 - **Scope:** the notification service and webhook subscriptions; delivering changes to resources,
-  and access requests and grants; signing ([§7.1](#71-lws_notify-notifications-9-and-the-webhook-suite)).
+  and access requests and grants; signing ([§7.1](#71-lws_notify-notifications-10-and-the-webhook-suite)).
 - **Spec:** §10, §16.1; lws10-access §8; lws10-notifications-webhook.
 - **Exit:** Touchstone's notification tests, in `core`, and its webhook suite pass.
 
@@ -2855,10 +2873,49 @@ this module's own (`OdrlProfile`).
     inapplicable. The one other failure is `move-preserves-identifier` (a SHOULD, by decision, row
     22). Its challenge tests pass with the `realm`. Touchstone has no tests of #324 or #325 yet.
 
+**R7. The specifications of 18 December 2026.** The core Working Draft `WD-lws10-core-20261218`
+(`w3c/lws-protocol` @ `e72696c`) and the webhook suite's editor's draft of the same commit: one
+change since R6, #317, which says how a storage advertises the versions of the specifications it
+implements. The OAuth Profile, the authentication suites, lws10-odrl-profile and lws10-index did
+not change, and lws10-access only in an example.
+
+- **`conformsTo` on every service** (§5.1.1, §5.1.4, §5.1.5, §10.1; lws10-notifications-webhook §9;
+  [§5.5](#55-storage-description)): the `StorageRoot` service names
+  `https://www.w3.org/TR/lws10-core/`, which it MUST; the `NotificationService` names
+  `https://www.w3.org/TR/lws10-notifications-webhook/`, and the `TypeIndexService` and
+  `TypeSearchService` `https://www.w3.org/TR/lws10-index/` ([§12](#12-spec-interpretation-decisions)
+  row 47), which they SHOULD. The access services named the access profile already, and name only
+  that (row 48). The URIs are in `Drupal\lws\Storage\Specification`.
+- **Capabilities** have no `conformsTo`, which is OPTIONAL: `MoveResource` is then read as
+  the version of LWS Core that the `StorageRoot` names defines it (row 49).
+- The new rules for **clients** (a `conformsTo` value is a URI; URIs, services and capabilities a
+  client does not know are ignored) do not fall on these modules, which read no storage description.
+
+§5.1.5, Specification Versions, is new, so the description's representation is §5.1.6; every other
+section of the core that is cited here keeps its number. There is nothing to update on a site: the
+description is built for each request, and its entity tag, a hash of it, changes with it. The step
+needs nothing new of `ebremer/lws-client`.
+
+- **Verified:**
+  - 823 tests pass on SQLite (`StorageHttpTest` asks every service for a `conformsTo` of URIs, and
+    the `StorageRoot` for LWS Core's; `SubscriptionServiceTest` and `TypeSearchTest` for theirs;
+    `AccessServiceTest` already did). `StorageHttpTest`, `SubscriptionServiceTest`, `TypeSearchTest`,
+    `AccessServiceTest`, `ResourceMetadataTest`, `MoveTest`, `ProjectionTest` and both
+    `DeliveryTest`s, 102 in all, pass on MySQL 8.4, MariaDB 11.8 and PostgreSQL 17; phpcs and phpstan
+    (level 8) are clean;
+  - Touchstone `1ca64bf` (its D-0133 baseline, these specifications, 273 tests), locally
+    (`run-all.sh --no-build`, the target image built from this tree): run `f0b988b5` is conformant,
+    252 passed, 1 failed, 20 inapplicable. Its four new tests of #317 pass
+    (`discovery-storage-root-conforms-to` and `discovery-conforms-to-uris`, MUSTs;
+    `discovery-additional-services-conform-to` and `webhook-service-conforms-to`, SHOULDs), and so do
+    its tests of #323, #324 and #325, which R5 and R6 had none of. The one failure is
+    `move-preserves-identifier` (a SHOULD, by decision, row 22); the inapplicable tests are of
+    options not offered here, such as SAML, exposed metadata and containers in Turtle.
+
 ### Build order and milestones
 
 ```
-Step 0 ─ S1 ─ A1 ─ S2 ─ S3 ─ S4 ─ A2 ─ A3 ─ A4 ─ S5 ─ A5 ─ (S6 notify) ─ (S7 index) ─ (I1 identity) ─ (U1 agent users) ─ (S8 projection) ─ R1 ─ R2 ─ R3 ─ R4 ─ R5
+Step 0 ─ S1 ─ A1 ─ S2 ─ S3 ─ S4 ─ A2 ─ A3 ─ A4 ─ S5 ─ A5 ─ (S6 notify) ─ (S7 index) ─ (I1 identity) ─ (U1 agent users) ─ (S8 projection) ─ R1 ─ R2 ─ R3 ─ R4 ─ R5 ─ R6 ─ R7
             │              │         │              │
            M1             M2        M3             M4
 ```
@@ -2966,6 +3023,9 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 | 44 | `@context` of access requests and grants | Without one, both the LWS context and the profile's are added; one without the profile's → `422` | lws10-odrl-profile §11: a document whose policies use the profile MUST include both |
 | 45 | `create` on a single data resource | Accepted, and never permits a create | §5: for `create`, a single target MUST identify a container; nothing is created in a data resource, so the target simply covers no container |
 | 46 | `type` refinements on linkset writes | `eq`, `isAnyOf` and `isAllOf` hold by the resource's LWS class, which no write changes; anything else does not hold | The outcome of a linkset write is not known before it is made; the profile's kind restriction became a `type` refinement on the LWS class in R6, and a linkset write under one was allowed before |
+| 47 | The URI of lws10-index in `conformsTo` | `https://www.w3.org/TR/lws10-index/`, on the `TypeIndexService` and the `TypeSearchService` | Each additional service SHOULD name the specifications that define it (§5.1.4), but lws10-index, unlike the webhook suite, does not say what its URI is. §5.1.5 identifies a W3C specification by the URI of its latest version, which this will be; it is not published at `/TR/` yet. *`lws-server` uses the same URI* |
+| 48 | `conformsTo` of the access services | The ODRL access profile's URI alone, not lws10-access's | lws10-access §4 gives the property on these services a meaning of its own, the access profiles supported at the endpoint, and its example lists the profile alone, since #317 too; a client that read every value as a profile would take lws10-access for one |
+| 49 | `conformsTo` of capabilities | None | OPTIONAL (§5.1.1). Without one, `MoveResource` is of the version of LWS Core that the `StorageRoot` names (§5.1.5); no specification defines `PatchSupport` yet ([D3]) |
 
 ---
 
@@ -3026,7 +3086,7 @@ makes. Where `lws-server` (the Java implementation) chose differently, that is n
 
 ## Appendix A: Core MUST checklist
 
-Each MUST in LWS Core (the editor's draft of 2026-12-14, after the WD of 2026-12-03), the LWS OAuth Profile, the LWS Access Requests and Grants and the LWS ODRL Access Profile (EDs as of 2026-12-15) that falls on a server, and the step that delivers it.
+Each MUST in LWS Core (the WD of 2026-12-18), the LWS OAuth Profile, the LWS Access Requests and Grants and the LWS ODRL Access Profile (EDs as of 2026-12-15) that falls on a server, and the step that delivers it.
 
 | § | Requirement | Step |
 |---|---|---|
@@ -3035,9 +3095,10 @@ Each MUST in LWS Core (the editor's draft of 2026-12-14, after the WD of 2026-12
 | OAuth Profile 5.2.5.1 | Token endpoint supports token exchange; `resource` required: the URL requested, whose realm the server works out and puts in `aud`, refusing one of no realm it issues tokens for with `invalid_target` (RFC 8707; #325, R6; a known, trusted storage before); all presented tokens validated | A2, R6 |
 | OAuth Profile 5.2.5.2 | RFC 6749 §5.1 response; RFC 9068 token with `sub`, `iss`, `client_id`, `aud`, `exp`, `iat`, `jti`; §5.2 errors | A2 |
 | OAuth Profile 5.2.6.2 | Signature (from `jwks_uri`, key rotation), `iss`, `aud` including the realm URI of the target, the storage URI (a single `aud` before 19 October 2026), `exp`/`nbf`/`iat`; `401` with a conforming challenge, `realm` and `resource_metadata` (R6), and `error` on failure; deny when policy forbids | A1, A3, R6 |
-| 5.1.1 | Description: `id` = storage URI, `type` ∋ `Storage`, `service` with `StorageRoot` | S1 |
+| 5.1.1, 5.1.4 | Description: `id` = storage URI, `type` ∋ `Storage`, `service` with `StorageRoot`, whose `conformsTo` contains `https://www.w3.org/TR/lws10-core/`; each `conformsTo` a set of URIs (#317, R7) | S1, R7 |
 | 5.1.2 | `Link rel="…lws#storage"` on every `GET`/`HEAD`; storage URI returns `application/cid` (`application/lws+cid` before 23 November 2026, R3) | S1, R3 |
-| 5.1.5 | `@context` begins `[cid/v1, lws/v1]` | S1 |
+| 5.1.5 | A `conformsTo` lists the URI of each version of a specification that the service or capability implements (#317, R7) | R7 |
+| 5.1.6 | `@context` begins `[cid/v1, lws/v1]` (§5.1.5 before 18 December 2026) | S1 |
 | 6.2 | `rel="up"` on every non-root resource | S1–S2 |
 | 6.3 | Atomic membership on create and delete; no orphans, no cycles | S2 |
 | 6.5 | A listing includes every readable member | S3, A3 |

@@ -2,12 +2,12 @@
 
 Drupal 11 modules that make a Drupal site a [W3C Linked Web Storage (LWS)
 1.0](https://w3c.github.io/lws-protocol/) server, following the specifications
-as they stood on 15 December 2026: the core editor's draft of 14 December 2026
-(after the [Working Draft of 3 December
-2026](https://www.w3.org/TR/2026/WD-lws10-core-20261203/)), and the editor's
-drafts of 15 December 2026 of the LWS OAuth Profile, the LWS Access Requests and
-Grants and the LWS ODRL Access Profile. The design, and the plan for building
-it, is in [DESIGN.md](DESIGN.md).
+as they stood on 18 December 2026: the core [Working Draft of 18 December
+2026](https://www.w3.org/TR/2026/WD-lws10-core-20261218/), and the editor's
+drafts of its companions, the LWS OAuth Profile, the LWS Access Requests and
+Grants and the LWS ODRL Access Profile (of 15 December 2026) and the webhook
+notification suite (of 18 December 2026) among them. The design, and the plan
+for building it, is in [DESIGN.md](DESIGN.md).
 
 | Module | What it does |
 |---|---|
@@ -22,7 +22,15 @@ it, is in [DESIGN.md](DESIGN.md).
 
 ## Status
 
-**Step R6, the editor's drafts of 15 December 2026** (DESIGN.md §10): the LWS
+**Step R7, the specifications of 18 December 2026** (DESIGN.md §10): a storage
+description says which specifications, and which versions of them, the storage
+implements (#317). Each service lists their URIs in its `conformsTo`:
+`https://www.w3.org/TR/lws10-core/` on the `StorageRoot`, where it is required,
+`https://www.w3.org/TR/lws10-notifications-webhook/` on the
+`NotificationService`, `https://www.w3.org/TR/lws10-index/` on the type index and
+type search services, and the ODRL access profile on the access services, as
+before. There is nothing to update on a site.
+Before it **step R6, the editor's drafts of 15 December 2026**: the LWS
 OAuth Profile no longer depends on LWS Core (#325). A `401` names its **realm**,
 the storage, whose URI the audience of an access token includes; a client asks
 for a token with the URL it requested as the `resource`, and the site's
