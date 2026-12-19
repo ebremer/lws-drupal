@@ -274,6 +274,9 @@ final class TypeSearchTest extends IndexKernelTestBase {
     $services = array_column($description['service'], 'serviceEndpoint', 'type');
     $this->assertSame(self::STORAGE . 'types/index', $services['TypeIndexService']);
     $this->assertSame(self::STORAGE . 'types/search', $services['TypeSearchService']);
+    $conformsTo = array_column($description['service'], 'conformsTo', 'type');
+    $this->assertSame(['https://www.w3.org/TR/lws10-index/'], $conformsTo['TypeIndexService']);
+    $this->assertSame(['https://www.w3.org/TR/lws10-index/'], $conformsTo['TypeSearchService']);
     // Nothing tells which relations a search may filter on.
     $this->assertStringNotContainsString('describedby', json_encode($description, JSON_THROW_ON_ERROR));
   }

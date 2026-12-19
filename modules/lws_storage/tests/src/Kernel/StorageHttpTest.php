@@ -73,6 +73,20 @@ final class StorageHttpTest extends LwsStorageKernelTestBase {
     $parsed = StorageDescription::parse($description, self::STORAGE);
     $this->assertSame(self::STORAGE, $parsed->id);
     $this->assertSame(self::STORAGE . 'root/', $parsed->storageRoot());
+
+    // The StorageRoot service names the version of LWS Core it implements, and
+    // every service lists the specifications that define it, by absolute URIs
+    // (§5.1.4, §5.1.5).
+    $conformsTo = array_column($description['service'], 'conformsTo', 'type');
+    $this->assertSame(['https://www.w3.org/TR/lws10-core/'], $conformsTo['StorageRoot']);
+    $this->assertCount(count($description['service']), $conformsTo);
+    foreach ($conformsTo as $type => $specifications) {
+      $this->assertNotEmpty($specifications, $type);
+      $this->assertTrue(array_is_list($specifications), $type);
+      foreach ($specifications as $specification) {
+        $this->assertStringStartsWith('https://www.w3.org/TR/', $specification, $type);
+      }
+    }
   }
 
   /**
