@@ -116,7 +116,7 @@ final class LwsStorageListBuilder extends EntityListBuilder {
    * @return array<string, array<string, mixed>>
    *   The operations.
    */
-  protected function getDefaultOperations(EntityInterface $entity, ?CacheableMetadata $cacheability = NULL): array {
+  protected function getDefaultOperations(EntityInterface $entity, CacheableMetadata $cacheability): array {
     $operations = parent::getDefaultOperations($entity, $cacheability);
     $parameters = ['lws_storage' => $entity->id()];
     $access = Url::fromRoute('lws_storage.access', $parameters);

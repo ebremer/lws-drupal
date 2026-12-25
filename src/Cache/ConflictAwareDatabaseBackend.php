@@ -12,11 +12,10 @@ use Drupal\lws\Database\TransactionConflict;
  *
  * Saving or loading an entity writes to the cache too, in the transaction
  * that is open. When such a write meets a deadlock, MySQL and MariaDB roll
- * all of the transaction back. Until Drupal 11.4, core's bins threw the
- * error, and whoever began the transaction could run it again. From 11.5 on
- * they take any error for a missing table, and send the query again: it then
- * succeeds outside a transaction, and so does every query after it, while
- * those before it are undone.
+ * all of the transaction back, and whoever began it could run it again. But
+ * core's bins take any error for a missing table (since Drupal 11.5), and
+ * send the query again: it then succeeds outside a transaction, and so does
+ * every query after it, while those before it are undone.
  *
  * Inside a transaction, a write is therefore tried here first, and a conflict
  * is thrown. Every other error is left to core, which makes a missing table.

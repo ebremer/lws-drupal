@@ -69,7 +69,7 @@ final class IndexSettingsForm extends ConfigFormBase {
       'enabled' => [
         '#type' => 'checkbox',
         '#title' => $this->t('Read the types Turtle and N-Triples content states about the resource itself'),
-        '#description' => $this->t('Besides the types clients declare in Link headers, the index then holds those a resource&rsquo;s content gives it, such as <code>&lt;&gt; a &lt;https://schema.org/Note&gt; .</code>, and searches find it by them. The content is parsed as each resource is saved. Run <code>drush lws:index:rebuild</code> after a change here, so that the resources stored before it are read, or no longer.'),
+        '#description' => $this->t('Besides the types clients declare in Link headers, the index then holds those a resource&rsquo;s content gives it, such as <code>&lt;&gt; a &lt;https://schema.org/Note&gt; .</code>, and searches find it by them. The content is parsed as each resource is saved. Run <code>dr lws:index:rebuild</code> after a change here, so that the resources stored before it are read, or no longer.'),
         '#config_target' => 'lws_index.settings:content_types.enabled',
       ],
       'max_bytes' => [

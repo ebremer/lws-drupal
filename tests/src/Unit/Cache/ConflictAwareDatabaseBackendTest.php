@@ -29,7 +29,7 @@ final class ConflictAwareDatabaseBackendTest extends UnitTestCase {
   /**
    * Every write, by the class of its query.
    *
-   * @return array<string, array{class-string, string, \Closure(\Drupal\lws\Cache\ConflictAwareDatabaseBackend): void}>
+   * @return array<string, array{class-string, non-empty-string, \Closure(\Drupal\lws\Cache\ConflictAwareDatabaseBackend): void}>
    *   The query's class, the connection's method that makes it, and the write.
    */
   public static function writes(): array {
@@ -57,7 +57,7 @@ final class ConflictAwareDatabaseBackendTest extends UnitTestCase {
    *
    * @param class-string $class
    *   The query's class.
-   * @param string $method
+   * @param non-empty-string $method
    *   The connection's method that makes it.
    * @param \Closure(\Drupal\lws\Cache\ConflictAwareDatabaseBackend): void $write
    *   The write.

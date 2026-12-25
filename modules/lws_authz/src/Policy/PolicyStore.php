@@ -85,7 +85,7 @@ final class PolicyStore {
    * @param string $source
    *   Where it comes from: "admin", or "grant:{id}".
    * @param int $uid
-   *   The Drupal user who made it; 0 for none, as for Drush or a grant.
+   *   The Drupal user who made it; 0 for none, as for a command or a grant.
    */
   public function add(StorageRef $storage, Permission $permission, string $source = 'admin', int $uid = 0): LwsPolicyInterface {
     $entity = $this->storage()->create(['storage' => $storage->id, 'source' => $source, 'uid' => $uid]);

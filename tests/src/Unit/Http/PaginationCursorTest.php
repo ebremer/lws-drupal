@@ -21,7 +21,7 @@ final class PaginationCursorTest extends UnitTestCase {
    * Cursors made with a key.
    */
   private function cursors(string $key = 'site key'): PaginationCursor {
-    $privateKey = $this->createMock(PrivateKey::class);
+    $privateKey = $this->createStub(PrivateKey::class);
     $privateKey->method('get')->willReturn($key);
     return new PaginationCursor($privateKey);
   }

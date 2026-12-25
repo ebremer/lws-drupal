@@ -62,3 +62,12 @@ services:
       - { name: event_subscriber }
       - { name: needs_destruction }
   Drupal\lws_notify\Delivery\Notifier: '@lws_notify.notifier'
+
+  # The commands of Drupal's console, vendor/bin/dr: one tag for each.
+  Drupal\lws_notify\Command\LwsNotifyCommands:
+    autowire: true
+    tags:
+      - { name: console.command, method: listSubscriptions }
+      - { name: console.command, method: cancel }
+      - { name: console.command, method: rotateKey }
+      - { name: console.command, method: listKeys }

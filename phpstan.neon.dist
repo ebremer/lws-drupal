@@ -9,8 +9,11 @@ parameters:
     - vendor (?)
     - web (?)
   ignoreErrors:
-    # A class of Drupal 11.5, which earlier versions do without.
+    # KernelTestBase declares its container as nullable, though it has one from
+    # setUp() to tearDown().
     -
-      identifier: class.notFound
-      path: modules/lws_agent_users/src/Pruner.php
-      reportUnmatched: false
+      identifier: method.nonObject
+      message: '#^Cannot call method \w+\(\) on Symfony\\Component\\DependencyInjection\\ContainerInterface\|null\.$#'
+      paths:
+        - tests/*
+        - modules/*/tests/*

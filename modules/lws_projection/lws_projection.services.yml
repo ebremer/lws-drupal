@@ -35,3 +35,9 @@ services:
     class: Drupal\lws_projection\Access\ReadOnlyProjections
     decorates: lws_authz.access_decision
     arguments: ['@.inner', '@lws_projection.projections']
+
+  # The commands of Drupal's console, vendor/bin/dr: one tag for each.
+  Drupal\lws_projection\Command\LwsProjectionCommands:
+    autowire: true
+    tags:
+      - { name: console.command, method: sync }

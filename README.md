@@ -1,6 +1,6 @@
 # lws-drupal
 
-Drupal 11 modules that make a Drupal site a [W3C Linked Web Storage (LWS)
+Drupal 12 modules that make a Drupal site a [W3C Linked Web Storage (LWS)
 1.0](https://w3c.github.io/lws-protocol/) server, following the specifications
 as they stood on 18 December 2026: the core [Working Draft of 18 December
 2026](https://www.w3.org/TR/2026/WD-lws10-core-20261218/), and the editor's
@@ -13,7 +13,7 @@ for building it, is in [DESIGN.md](DESIGN.md).
 |---|---|
 | `lws` | The LWS URL space under `/lws`, problem details, content negotiation, CORS, the guard on outbound requests, settings |
 | `lws_authz` | Access tokens: the site's own authorization server, trusted external ones, token validation, the access decision |
-| `lws_storage` | Storages and their resources: the storage description, containers, data resources, linksets, the administration pages, Drush commands |
+| `lws_storage` | Storages and their resources: the storage description, containers, data resources, linksets, the administration pages, console commands |
 | `lws_notify` | Notifications: the notification service, webhook subscriptions, and signed deliveries of changes and of access requests and grants (optional) |
 | `lws_index` | The type index and type search services: the types of what an agent may read, and the resources that match a filter on types and links (optional) |
 | `lws_identity` | Agent identities for Drupal users: an agent URI with a controlled identifier document naming their keys and OpenID Providers, and optionally a storage each (optional) |
@@ -22,7 +22,11 @@ for building it, is in [DESIGN.md](DESIGN.md).
 
 ## Status
 
-**Step R7, the specifications of 18 December 2026** (DESIGN.md §10): a storage
+**Drupal 12.** The modules need Drupal 12 and PHP 8.5, and no longer run on
+Drupal 11. Their commands are commands of Drupal's own console now,
+`vendor/bin/dr`, written `dr` below, and no longer Drush's: see
+[Commands](#commands).
+Before it **step R7, the specifications of 18 December 2026** (DESIGN.md §10): a storage
 description says which specifications, and which versions of them, the storage
 implements (#317). Each service lists their URIs in its `conformsTo`:
 `https://www.w3.org/TR/lws10-core/` on the `StorageRoot`, where it is required,
@@ -44,7 +48,7 @@ or the `AssetCollection` of a container and everything in it, narrowed by
 objects; documents include the profile's context,
 `https://www.w3.org/ns/lws/odrl/v1`, and the access services conform to
 `https://www.w3.org/TR/lws10-odrl-profile/`. Stored policies, requests and
-grants are rewritten as the profile has them now (`drush updatedb`), and permit
+grants are rewritten as the profile has them now (`dr updatedb`), and permit
 what they did; documents in the earlier form are refused.
 Before it **step R5, the editor's drafts of 14 December 2026**: LWS Core
 has a section on metadata of its own (#323). Every container and data resource
@@ -53,7 +57,7 @@ has an **auxiliary description resource**, at
 the empty graph until they do. Its linkset links it with a `describedby` that the
 server manages, beside `linkset` and the storage, which no client may change;
 the `describedby` links clients had set are kept in the descriptions
-(`drush updatedb`). A linkset may also hold links about other contexts, and
+(`dr updatedb`). A linkset may also hold links about other contexts, and
 every read of a resource sends every link of its linkset as a `Link` header.
 Before it **step R4, the specifications of 3 December 2026**: access
 requests and grants, and the ODRL access profile, left the core draft for
@@ -78,7 +82,7 @@ resources, S3, pagination, S4, metadata and JSON Patch, A2, the authorization
 server, A3, access policies, A4, access requests and grants, S5, hardening and
 the administration pages, A5, OpenID Connect, S6, notifications, S7, the type
 index, I1, agent identities, U1, agent users, and S8, projections. Storages are created at *Content ›
-LWS storages* or with Drush; everything in them is managed over HTTP, with
+LWS storages* or with commands; everything in them is managed over HTTP, with
 access tokens the site issues itself, for self-signed credentials or OpenID
 Connect ID Tokens, by their controllers and by the agents their access policies
 allow:
@@ -134,12 +138,12 @@ the first 1,000, never more than there are (LWS Core §7.1 lets it be
 approximate).
 
 ```sh
-drush lws:storage:create alice --controller=https://id.example/alice --quota=1000000000 --page-size=50
-drush lws:key:rotate                                   # a new signing key, as the web server's user
-drush lws:as:add main https://as.example --default    # or trust another authorization server
-drush lws:storage:list
-drush lws:storage:delete alice
-drush lws:gc                                           # sweep unreferenced content
+dr lws:storage:create alice --controller=https://id.example/alice --quota=1000000000 --page-size=50
+dr lws:key:rotate                                   # a new signing key, as the web server's user
+dr lws:as:add main https://as.example --default    # or trust another authorization server
+dr lws:storage:list
+dr lws:storage:delete alice
+dr lws:gc                                           # sweep unreferenced content
 ```
 
 ## Administration
@@ -207,14 +211,14 @@ controller. Or it denies them.
 
 Policies are managed at `/admin/content/lws/{storage id}/access` by storage
 administrators and by a storage's owner with *Manage own LWS storages*, or with
-Drush:
+commands:
 
 ```sh
-drush lws:policy:add alice public --target=https://storage.example/lws/alice/root/public/
-drush lws:policy:add alice https://id.example/bob --action=read --action=create --until=2026-12-31T23:59:59Z
-drush lws:policy:add alice --json=permission.json      # a permission object of an ODRL policy
-drush lws:policy:list alice
-drush lws:policy:delete alice 3
+dr lws:policy:add alice public --target=https://storage.example/lws/alice/root/public/
+dr lws:policy:add alice https://id.example/bob --action=read --action=create --until=2026-12-31T23:59:59Z
+dr lws:policy:add alice --json=permission.json      # a permission object of an ODRL policy
+dr lws:policy:list alice
+dr lws:policy:delete alice 3
 ```
 
 ## Moving resources
@@ -313,10 +317,10 @@ and an `inbox`:
   `"active": false` for a week, then is deleted.
 
 ```sh
-drush lws:notify:list alice                # the subscriptions to a storage
-drush lws:notify:cancel alice <uuid>
-drush lws:notify:key:rotate                # a new webhook signing key, as the web server's user
-drush queue:run lws_notify_delivery        # deliver what waits for cron now
+dr lws:notify:list alice                # the subscriptions to a storage
+dr lws:notify:cancel alice <uuid>
+dr lws:notify:key:rotate                # a new webhook signing key, as the web server's user
+dr queue:run lws_notify_delivery        # deliver what waits for cron now
 ```
 
 ## Type index and search
@@ -349,7 +353,7 @@ Content-Type: application/lws-query+json
   exactly as declared types are, up to 64 of them. Content that does not parse
   states no type and is stored all the same. They are not added to the linkset.
   JSON-LD is not read, so no remote context is ever fetched. After turning it on
-  or off, `drush lws:index:rebuild` reads the content stored before.
+  or off, `dr lws:index:rebuild` reads the content stored before.
 - **Which relations a search may filter on.** `type`, and the descriptive
   relations listed on the *Type index* settings tab: by default `about`,
   `author`, `cite-as`, `describedby`, `license`, `profile` and `related`.
@@ -379,7 +383,7 @@ Content-Type: application/lws-query+json
   `Accept-Query: application/lws-query+json`.
 
 ```sh
-drush lws:index:rebuild                    # index every resource again
+dr lws:index:rebuild                    # index every resource again
 ```
 
 ## Agent identities
@@ -394,7 +398,7 @@ about the user but:
 - **Keys,** for self-signed credentials
   ([lws10-authn-ssi-cid](https://www.w3.org/TR/lws10-authn-ssi-cid/)): the
   public keys the user adds on the *LWS identity* tab of their account, with
-  *Manage own LWS agent keys*, or that Drush adds, as `JsonWebKey`
+  *Manage own LWS agent keys*, or that a command adds, as `JsonWebKey`
   verification methods, `{agent URI}#{key ID}`. EC P-256 and P-384, Ed25519,
   and RSA of 2048 bits or more, up to 16; a private key is refused. A key may
   expire. A program that holds one signs a JWT whose `sub`, `iss` and
@@ -417,14 +421,14 @@ go when it is deleted.
 `lws_storage` and the canonical base URL): when an account first has an agent,
 it gets a storage named after the user, such as `/lws/zoe-smith/`, controlled
 by the agent and owned by the user. Only once: a storage an administrator
-deletes is not made again, unless `drush lws:agent:provision` asks for it.
+deletes is not made again, unless `dr lws:agent:provision` asks for it.
 
 ```sh
-drush lws:agent:show alice                          # the agent URI and its keys
-drush lws:agent:key-add alice key.pub.json --label=laptop --expires=2027-01-01
-drush lws:agent:key-generate alice --label=bot > alice.jwk  # the private JWK is printed once, never stored
-drush lws:agent:key-delete alice <kid>
-drush lws:agent:provision alice                     # a storage for the agent
+dr lws:agent:show alice                          # the agent URI and its keys
+dr lws:agent:key-add alice key.pub.json --label=laptop --expires=2027-01-01
+dr lws:agent:key-generate alice --label=bot > alice.jwk  # the private JWK is printed once, never stored
+dr lws:agent:key-delete alice <kid>
+dr lws:agent:provision alice                     # a storage for the agent
 ```
 
 ## Agent users
@@ -456,7 +460,7 @@ is that user:
 Which agents act as users:
 
 - **Linked agents.** An administrator of users sets *LWS agent URI* on the
-  user's edit form, or Drush does. A user has at most one, and an agent acts
+  user's edit form, or a command does. A user has at most one, and an agent acts
   as at most one user. The link is kept in externalauth's authmap.
 - **This site's own agents.** With `lws_identity`, each user's own agent URI
   acts as that user, without a link.
@@ -474,10 +478,10 @@ The access token only ever authenticates requests in the LWS URL space. It
 never yields a session, and no other route sees the user.
 
 ```sh
-drush lws:agent-users:link bob https://bob.example/profile#me
-drush lws:agent-users:find https://bob.example/profile#me   # the user, its groups, whether it is blocked
-drush lws:agent-users:unlink bob
-drush lws:agent-users:prune                                 # now, rather than at cron
+dr lws:agent-users:link bob https://bob.example/profile#me
+dr lws:agent-users:find https://bob.example/profile#me   # the user, its groups, whether it is blocked
+dr lws:agent-users:unlink bob
+dr lws:agent-users:prune                                 # now, rather than at cron
 ```
 
 ## Projections
@@ -497,7 +501,7 @@ data resource for each entity a visitor may view, named after its ID, such as
   the request ends. What did not change is not written again, so entity tags
   and notifications follow real changes. A change to the anonymous role's
   permissions, or to the projection, syncs it on cron, and
-  `drush lws:projection:sync` does it at once. Changes that save no entity,
+  `dr lws:projection:sync` does it at once. Changes that save no entity,
   such as a path alias, wait for the next sync.
 - **Typed and linked.** A bundle can be given a type URI, such as
   `https://schema.org/Article`, which its resources declare (`rel="type"`), so
@@ -510,8 +514,8 @@ data resource for each entity a visitor may view, named after its ID, such as
   storage as an ordinary one, with what was projected.
 
 ```sh
-drush lws:projection:sync            # every projection, now
-drush lws:projection:sync content    # one
+dr lws:projection:sync            # every projection, now
+dr lws:projection:sync content    # one
 ```
 
 ## Access tokens
@@ -573,7 +577,7 @@ An ID Token is accepted from a provider in either of two ways:
     (`--any-subject`).
 
 ```sh
-drush lws:op:add keycloak https://idp.example/realms/main --any-audience
+dr lws:op:add keycloak https://idp.example/realms/main --any-audience
 ```
 
 The keys of the providers are verified as ES256, ES384, EdDSA or, for providers
@@ -583,7 +587,7 @@ will be a module of its own.
 
 It signs with ES256 keys kept as JSON Web Key files, readable by their owner
 only, in `$settings['lws_authz_key_directory']`, or `lws_authz/keys` in the
-private file system. The first is made when it is needed; `drush lws:key:rotate`
+private file system. The first is made when it is needed; `dr lws:key:rotate`
 makes a new one, and the old one is published until its tokens have expired.
 
 Other servers are trusted at *Configuration › Web services › LWS authorization
@@ -605,7 +609,7 @@ $settings['lws_outbound_allowlist'] = ['http://localhost:8080'];
 
 ## Requirements
 
-- Drupal 11.3 or later, PHP 8.3 or later.
+- Drupal 12, PHP 8.5 or later.
 - [`ebremer/lws-client`](https://github.com/ebremer/lws-client), with
   `JsonPatch::apply()`, RSA verification and, for `lws_notify`, `WebhookSigner`,
   which is not on Packagist yet and has no release. A site that installs this module must name
@@ -619,8 +623,33 @@ $settings['lws_outbound_allowlist'] = ['http://localhost:8080'];
   dependencies), a Turtle and N-Triples parser, for the types `lws_index` reads
   from content; Composer installs it with this module.
 - For `lws_agent_users` only, [`drupal/externalauth`](https://www.drupal.org/project/externalauth)
-  2.0 or later, which keeps the links of agents to users:
-  `composer require 'drupal/externalauth:^2.0'`.
+  2.1 or later, which keeps the links of agents to users, and has only betas for
+  Drupal 12 so far: `composer require 'drupal/externalauth:^2.1@beta'`.
+
+## Commands
+
+The commands below are Symfony commands that Drupal's console, `vendor/bin/dr`,
+finds in the installed modules; `dr list lws` lists them, and `dr help <command>`
+explains one. The lists they print are tables, or `--format=json` or
+`--format=csv`, with every field. Messages go to standard error.
+
+`dr updatedb` and `dr queue:run` are not Drupal's: they come with Drush 15, which
+is optional (`composer require 'drush/drush:^15'`) and has no `drush` command of
+its own any more. Without it, run `/update.php` and cron. Drush 13 and 14 do not
+find the modules' commands.
+
+## Upgrading a site from Drupal 11
+
+1. On Drupal 11, install the last version for it, `64ca385` of 25 December 2026,
+   and run the database updates.
+2. Require `drupal/core-recommended:^12`, this module at a version for Drupal 12,
+   and `drupal/externalauth:^2.1@beta` if the site has `lws_agent_users`, all in
+   one `composer require … --with-all-dependencies`.
+3. Run the database updates again. Storages, policies, keys and subscriptions
+   stay as they are.
+4. Change scripts that call `drush lws:…` to `dr lws:…`. `lws:storage:delete`
+   asks as before, but only `--yes` (`-y`) deletes without being asked, and
+   `--fields` is gone.
 
 ## Development with DDEV
 
@@ -637,10 +666,10 @@ ddev poser                                  # builds the Drupal codebase
 ddev symlink-project
 # Data resources need a private file system:
 echo "\$settings['file_private_path'] = '../private';" >> web/sites/default/settings.php
-ddev drush site:install minimal -y
-ddev drush en lws_storage -y
-ddev drush config:set lws.settings base_url https://lws-drupal.ddev.site -y
-ddev drush lws:storage:create alice
+echo "\$config['lws.settings']['base_url'] = 'https://lws-drupal.ddev.site';" >> web/sites/default/settings.php
+ddev launch /core/install.php               # install the site, with the profile Minimal
+ddev exec vendor/bin/dr ex:install lws_storage --yes
+ddev exec vendor/bin/dr lws:storage:create alice
 curl -i https://lws-drupal.ddev.site/lws/alice/         # the storage description
 curl -i https://lws-drupal.ddev.site/lws/alice/root/    # 401, naming its protected resource metadata
 curl -i https://lws-drupal.ddev.site/.well-known/oauth-protected-resource/lws/alice/root/   # which names the authorization server
@@ -656,7 +685,7 @@ ddev exec vendor/bin/phpstan analyse -c web/modules/custom/lws/phpstan.neon.dist
 
 ## Without DDEV
 
-Any Drupal 11 project can use the checkout through a Composer path repository.
+Any Drupal 12 project can use the checkout through a Composer path repository.
 [`.github/build-site.sh`](.github/build-site.sh) is the recipe CI uses:
 
 ```sh
@@ -666,7 +695,7 @@ SIMPLETEST_DB=sqlite://localhost//tmp/lws-test.sqlite vendor/bin/phpunit -c web/
 ```
 
 CI runs the tests on SQLite, and again on MySQL 8.4, MariaDB 11.8 and
-PostgreSQL 17. To do the same, point `SIMPLETEST_DB` at an empty database,
+PostgreSQL 18. To do the same, point `SIMPLETEST_DB` at an empty database,
 such as `mysql://root:secret@127.0.0.1/lws_test` or
 `pgsql://postgres:secret@127.0.0.1/lws_test`.
 
@@ -681,7 +710,7 @@ such as `mysql://root:secret@127.0.0.1/lws_test` or
   `$settings['lws_authz_key_directory']`, or configure the private file system.
   Without one it cannot issue tokens, storages that trust it answer requests
   that need a token with `503`, and the status report says so. Run
-  `drush lws:key:rotate` as the web server's user, which must be able to read
+  `dr lws:key:rotate` as the web server's user, which must be able to read
   the keys. A site below the root of its host, whose base URL has a path,
   needs the web server or a proxy to send
   `/.well-known/lws-configuration/<path>` to the site's own
@@ -729,6 +758,6 @@ such as `mysql://root:secret@127.0.0.1/lws_test` or
     name.
   - Apache answers `404` for an encoded slash (`%2F`) by default. LWS rejects
     those paths anyway.
-- **Drupal 11.4 and later run `index.php` through `symfony/runtime`.** Its
+- **Drupal runs `index.php` through `symfony/runtime`.** Its
   Composer plugin must be allowed (`allow-plugins.symfony/runtime`), or every
   page fails.

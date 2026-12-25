@@ -4,7 +4,7 @@
  * @file
  * Writes an access token for the storage "perf" to a file; see README.md.
  *
- * Run with drush php:script, with the subject and the file as arguments. The
+ * Run with dr php:script, with the subject and the file as arguments. The
  * token comes from this site's authorization server, lasts an hour, and is
  * never printed.
  */
@@ -13,10 +13,10 @@ declare(strict_types=1);
 
 use Ebremer\Lws\Auth\Jwt;
 
-// Drush passes the arguments after "--" as $extra.
+// The command passes the arguments after "--" as $extra.
 [$subject, $file] = ($extra ?? []) + [NULL, NULL];
 if (!is_string($subject) || !is_string($file)) {
-  throw new \InvalidArgumentException('Usage: drush php:script mint.php -- <subject> <file>');
+  throw new \InvalidArgumentException('Usage: dr php:script mint.php -- <subject> <file>');
 }
 $active = \Drupal::service('lws_authz.signing_keys')->active();
 $now = time();

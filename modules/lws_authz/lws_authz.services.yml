@@ -122,3 +122,16 @@ services:
     class: Drupal\lws_authz\Policy\PolicyParser
     arguments: ['@lws.url_parser', '@lws.url_generator']
   Drupal\lws_authz\Policy\PolicyParser: '@lws_authz.policy_parser'
+
+  # The commands of Drupal's console, vendor/bin/dr: one tag for each.
+  Drupal\lws_authz\Command\LwsAuthzCommands:
+    autowire: true
+    tags:
+      - { name: console.command, method: addServer }
+      - { name: console.command, method: listServers }
+      - { name: console.command, method: deleteServer }
+      - { name: console.command, method: addProvider }
+      - { name: console.command, method: listProviders }
+      - { name: console.command, method: deleteProvider }
+      - { name: console.command, method: rotateKey }
+      - { name: console.command, method: listKeys }

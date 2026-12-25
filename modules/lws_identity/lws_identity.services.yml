@@ -32,3 +32,13 @@ services:
       # Provided by lws_storage; without it there are no storages to create.
       - '@?lws_storage.storage_manager'
   Drupal\lws_identity\Provisioner: '@lws_identity.provisioner'
+
+  # The commands of Drupal's console, vendor/bin/dr: one tag for each.
+  Drupal\lws_identity\Command\LwsIdentityCommands:
+    autowire: true
+    tags:
+      - { name: console.command, method: show }
+      - { name: console.command, method: addKey }
+      - { name: console.command, method: generateKey }
+      - { name: console.command, method: deleteKey }
+      - { name: console.command, method: provision }
