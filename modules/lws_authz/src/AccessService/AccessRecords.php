@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\lws\Access\Action;
 use Drupal\lws\Access\ResourceContext;
 use Drupal\lws\Agent\RequestingAgent;
+use Drupal\lws\Database\RetriedTransaction;
 use Drupal\lws\Routing\LwsUrlGenerator;
 use Drupal\lws\Storage\StorageRef;
 use Drupal\lws_authz\Entity\LwsAccessRecordInterface;
@@ -84,19 +85,17 @@ final class AccessRecords {
    *   The request it answers, if any.
    */
   public function grant(StorageRef $storage, AccessDocument $document, ?RequestingAgent $agent = NULL, int $uid = 0, ?LwsAccessRecordInterface $request = NULL): LwsAccessRecordInterface {
-    $transaction = $this->database->startTransaction();
-    try {
-      $record = $this->store($storage, $document, $agent, $uid);
-      foreach ($document->permissions as $permission) {
-        $this->policies->add($storage, $permission, self::source($record), $uid);
-      }
-    }
-    catch (\Throwable $e) {
-      $transaction->rollBack();
-      $this->storage()->resetCache();
-      throw $e;
-    }
-    unset($transaction);
+    $record = RetriedTransaction::run(
+      $this->database,
+      function () use ($storage, $document, $agent, $uid): LwsAccessRecordInterface {
+        $record = $this->store($storage, $document, $agent, $uid);
+        foreach ($document->permissions as $permission) {
+          $this->policies->add($storage, $permission, self::source($record), $uid);
+        }
+        return $record;
+      },
+      fn () => $this->storage()->resetCache(),
+    );
     $this->events->dispatch(new AccessRecordEvent($record, $storage, $this->uri($storage, $record), $request), AccessRecordEvent::CREATED);
     return $record;
   }
@@ -184,18 +183,12 @@ final class AccessRecords {
    */
   public function delete(StorageRef $storage, LwsAccessRecordInterface $record): void {
     $uri = $this->uri($storage, $record);
-    $transaction = $this->database->startTransaction();
-    try {
+    RetriedTransaction::run($this->database, function () use ($record): void {
       if ($record->getKind() === LwsAccessRecordInterface::GRANT) {
         $this->policies->deleteBySource(self::source($record));
       }
       $record->delete();
-    }
-    catch (\Throwable $e) {
-      $transaction->rollBack();
-      throw $e;
-    }
-    unset($transaction);
+    });
     $this->events->dispatch(new AccessRecordEvent($record, $storage, $uri), AccessRecordEvent::DELETED);
   }
 

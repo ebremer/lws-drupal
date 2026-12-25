@@ -6,7 +6,7 @@ namespace Drupal\lws_index;
 
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\lws\Database\TransactionConflict;
+use Drupal\lws\Database\RetriedTransaction;
 use Drupal\lws_storage\Entity\LwsResourceInterface;
 use Drupal\lws_storage\ResourceLinks;
 use Ebremer\Lws\Http\LinkHeader;
@@ -48,11 +48,6 @@ final class Indexer {
    * The resources a rebuild loads at once.
    */
   private const CHUNK = 200;
-
-  /**
-   * How often a rebuild tries a resource while concurrent changes make it fail.
-   */
-  private const ATTEMPTS = 3;
 
   public function __construct(
     private readonly Connection $database,
@@ -217,35 +212,19 @@ final class Indexer {
    *   FALSE if the resource no longer exists.
    */
   private function reindex(int $id): bool {
-    $attempts = $this->database->inTransaction() ? 1 : self::ATTEMPTS;
-    for ($attempt = 1;; $attempt++) {
-      $resource = NULL;
-      $transaction = $this->database->startTransaction();
-      try {
-        $query = $this->database->select('lws_resource', 'r')
-          ->fields('r', ['id'])
-          ->condition('id', $id);
-        $query->forUpdate();
-        $locked = $query->execute()?->fetchField();
-        if ($locked !== FALSE && $locked !== NULL) {
-          $resource = $this->entityTypeManager->getStorage('lws_resource')->loadUnchanged($id);
-        }
-        if ($resource instanceof LwsResourceInterface) {
-          $this->index($resource);
-        }
+    return RetriedTransaction::run($this->database, function () use ($id): bool {
+      $query = $this->database->select('lws_resource', 'r')
+        ->fields('r', ['id'])
+        ->condition('id', $id);
+      $query->forUpdate();
+      $locked = $query->execute()?->fetchField();
+      $resource = $locked !== FALSE && $locked !== NULL ? $this->entityTypeManager->getStorage('lws_resource')->loadUnchanged($id) : NULL;
+      if (!$resource instanceof LwsResourceInterface) {
+        return FALSE;
       }
-      catch (\Throwable $e) {
-        $transaction->rollBack();
-        unset($transaction);
-        if ($attempt < $attempts && TransactionConflict::is($e)) {
-          usleep(random_int(5000, 25000) * $attempt);
-          continue;
-        }
-        throw $e;
-      }
-      unset($transaction);
-      return $resource instanceof LwsResourceInterface;
-    }
+      $this->index($resource);
+      return TRUE;
+    });
   }
 
   /**

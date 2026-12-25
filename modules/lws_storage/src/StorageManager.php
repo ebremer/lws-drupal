@@ -9,7 +9,6 @@ use Drupal\Component\Uuid\UuidInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\IntegrityConstraintViolationException;
-use Drupal\Core\Database\Transaction;
 use Drupal\Core\DestructableInterface;
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -22,7 +21,7 @@ use Drupal\lws\Access\Action;
 use Drupal\lws\Access\ResourceChange;
 use Drupal\lws\Access\ResourceContext;
 use Drupal\lws\Agent\RequestingAgent;
-use Drupal\lws\Database\TransactionConflict;
+use Drupal\lws\Database\RetriedTransaction;
 use Drupal\lws\Http\LwsHttpException;
 use Drupal\lws\Routing\LwsArea;
 use Drupal\lws\Routing\LwsTarget;
@@ -72,11 +71,6 @@ final class StorageManager implements DestructableInterface {
    * The queue of files to delete once nothing uses them.
    */
   public const GC_QUEUE = 'lws_storage_gc';
-
-  /**
-   * How often an operation is tried while concurrent ones make it fail.
-   */
-  private const ATTEMPTS = 3;
 
   /**
    * The largest content a change computed from the current one may read.
@@ -937,12 +931,9 @@ final class StorageManager implements DestructableInterface {
   /**
    * Runs an operation's database work in a transaction.
    *
-   * When the database gives up on the transaction because of a concurrent
-   * one, a deadlock or a lock it waited too long for, the work runs again in
-   * a new one, up to ATTEMPTS times in all; then the conflict is thrown, which
-   * the LWS URL space answers with 503 (LwsExceptionSubscriber). Inside an
-   * outer transaction the work runs once: the database rolled back all of the
-   * outer one, which only its owner can try again.
+   * It runs again when the database gives up on it (RetriedTransaction). When
+   * the transaction is the outermost one, its changes are announced here;
+   * otherwise they are once the outermost one commits.
    *
    * @param \Closure(): T $work
    *   The work. It may run more than once, so it reads what it needs anew.
@@ -956,46 +947,9 @@ final class StorageManager implements DestructableInterface {
    * @template T
    */
   private function transactional(\Closure $work, \Closure $rolledBack): mixed {
-    $attempts = $this->database->inTransaction() ? 1 : self::ATTEMPTS;
-    for ($attempt = 1;; $attempt++) {
-      $transaction = $this->database->startTransaction();
-      try {
-        $result = $work();
-      }
-      catch (\Throwable $e) {
-        $transaction->rollBack();
-        // Released before the next attempt starts its transaction: core ends
-        // a rolled-back root transaction, and runs its post-transaction
-        // callbacks, only when the object goes.
-        unset($transaction);
-        $rolledBack();
-        if ($attempt < $attempts && TransactionConflict::is($e)) {
-          // A short, random wait, so that two that collided do not collide
-          // again at once.
-          usleep(random_int(5000, 25000) * $attempt);
-          continue;
-        }
-        throw $e;
-      }
-      $this->commit($transaction);
-      return $result;
-    }
-  }
-
-  /**
-   * Ends an operation's transaction, and announces what it committed.
-   *
-   * When it is the outermost transaction, it commits here; otherwise its
-   * changes are announced once the outermost one commits.
-   *
-   * @param \Drupal\Core\Database\Transaction|null $transaction
-   *   The operation's transaction, which is released.
-   *
-   * @param-out null $transaction
-   */
-  private function commit(?Transaction &$transaction): void {
-    $transaction = NULL;
+    $result = RetriedTransaction::run($this->database, $work, $rolledBack);
     $this->dispatchCommitted();
+    return $result;
   }
 
   /**

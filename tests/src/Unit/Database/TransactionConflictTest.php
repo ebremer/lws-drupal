@@ -44,6 +44,8 @@ final class TransactionConflictTest extends UnitTestCase {
       'MySQL lock wait timeout' => [['HY000', 1205, 'Lock wait timeout exceeded; try restarting transaction'], TRUE],
       'PostgreSQL serialization failure' => [['40001', 7, 'could not serialize access due to concurrent update'], TRUE],
       'PostgreSQL deadlock' => [['40P01', 7, 'deadlock detected'], TRUE],
+      'MySQL savepoint gone with its transaction' => [['42000', 1305, 'SAVEPOINT savepoint_1 does not exist'], TRUE],
+      'MySQL missing function' => [['42000', 1305, 'FUNCTION lws.nothing does not exist'], FALSE],
       'duplicate key' => [['23000', 1062, "Duplicate entry 'a' for key 'name'"], FALSE],
       'value out of range' => [['22003', 1264, "Out of range value for column 'not_after' at row 1"], FALSE],
       'SQLite busy' => [['HY000', 5, 'database is locked'], FALSE],
