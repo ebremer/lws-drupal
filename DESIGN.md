@@ -2932,6 +2932,47 @@ tests; the jobs on MySQL, MariaDB and PostgreSQL passed. The module runs on 11.3
   followed, a body over the limit is cut off, HTTP and private addresses are refused, and the
   connection goes to the pinned address.
 
+**After R7: deadlocks on Drupal 11.5.** With Drupal 11.5.1 on MariaDB, a few writes answered `500` in
+most runs of Touchstone, in different tests each time. A stress test showed worse: some writes were
+answered with success and were not in the database.
+
+- **Cause:** loading, saving and charging for an entity write to `cache_entity` in the operation's
+  transaction. When such a write meets a deadlock, MySQL and MariaDB roll all of the transaction back.
+  Until 11.4, core's `DatabaseBackend` threw the error, and the operation ran again. From 11.5 on,
+  `setMultiple()`, `deleteMultiple()`, `invalidateMultiple()` and `deleteAll()` take any error for a
+  missing table and send the query again, which then succeeds outside a transaction. What came before it
+  is undone. If a callback is added to the transaction later, core throws ("Root transaction end
+  callbacks can only be added when there is an active transaction"), hence the `500`. If not, as after
+  `StorageManager::charge()`, which comes last, nothing notices.
+- **The cache throws conflicts:** inside a transaction, `ConflictAwareDatabaseBackend` tries each write
+  itself first, and throws a conflict (`TransactionConflict`) at once. Every other error is left to
+  core, which makes a missing table. `LwsServiceProvider` gives `cache.backend.database` a factory that
+  makes these bins, unless the site has put another class there. This holds for every bin in the
+  database, and for other modules' transactions too: they get the error that they got until 11.4.
+- **A deadlock inside an entity save:** the save's savepoint goes with the transaction, but PDO still
+  takes the transaction for open. Core fails to roll back to the savepoint (error 1305), which hides
+  the deadlock and leaves the savepoint on core's stack, so rolling back the operation's transaction
+  fails too. `TransactionConflict` now knows that error. It is safe to run the work again then: a
+  statement that had succeeded after the deadlock would have told PDO that there is no transaction, and
+  core would not have looked for the savepoint. `RetriedTransaction` then voids core's stack, which
+  core means for its drivers; they do not do it here.
+- **One retry for all:** `RetriedTransaction` has what `StorageManager` and `Indexer` each had, and
+  `AccessRecords` uses it as well, whose grants and deletes ran once.
+- **Not done:** turning off the persistent cache of this project's entity types. It would avoid most of
+  these deadlocks, but existing sites would need an update in four modules, and core's `file` entities,
+  which are saved in the same transactions, would still meet them.
+- **Verified:** twelve writers for a minute on Drupal 11.5.1 and MariaDB 11.8.10. Before: 24,598
+  operations, 2,026 of them answered with success and not stored, one for each deadlock in the cache.
+  After: 23,096 operations, none of them lost, and 37 refused as conflicts after three attempts. In six
+  runs of Touchstone there were 31 deadlocks, 15 of them in an entity save, and no `500`; all six were
+  conformant. `DeadlockTest` makes real deadlocks with a second process on MySQL and MariaDB. All 838
+  tests pass on Drupal 11.5.1 with SQLite, MySQL 8.4 and PostgreSQL 17, and on 11.4.15 with SQLite and
+  MariaDB 11.8. On 11.5.1 with MariaDB one failed, `TokenExchangeTest::testExchange`: it counts a second
+  too few when the clock ticks between a credential and its token. It does so without this change too,
+  about once in 130 runs either way.
+  Drupal 11.3 has the same cache classes as 11.4, and was not run: Composer refuses its releases, which
+  all have security advisories.
+
 ### Build order and milestones
 
 ```
