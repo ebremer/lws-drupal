@@ -29,11 +29,19 @@ services:
       - '@datetime.time'
       - '@messenger'
       - '@logger.channel.lws_agent_users'
-      # Since Drupal 11.5; user_cancel() before it.
-      - '@?Drupal\user\AccountCancellation'
+      - '@Drupal\user\AccountCancellation'
   Drupal\lws_agent_users\Pruner: '@lws_agent_users.pruner'
 
   lws_agent_users.blocked_agent_subscriber:
     class: Drupal\lws_agent_users\EventSubscriber\BlockedAgentSubscriber
     tags:
       - { name: event_subscriber }
+
+  # The commands of Drupal's console, vendor/bin/dr: one tag for each.
+  Drupal\lws_agent_users\Command\LwsAgentUsersCommands:
+    autowire: true
+    tags:
+      - { name: console.command, method: link }
+      - { name: console.command, method: unlink }
+      - { name: console.command, method: find }
+      - { name: console.command, method: prune }

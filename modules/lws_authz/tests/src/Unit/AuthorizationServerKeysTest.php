@@ -76,7 +76,7 @@ final class AuthorizationServerKeysTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->now = time();
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getRequestTime')->willReturnCallback(fn () => $this->now);
     $time->method('getCurrentTime')->willReturnCallback(fn () => $this->now);
 
@@ -86,7 +86,7 @@ final class AuthorizationServerKeysTest extends UnitTestCase {
       $this->sent[] = ['request' => $request, 'options' => $options];
       return $handler($request, $options);
     });
-    $resolver = $this->createMock(HostResolverInterface::class);
+    $resolver = $this->createStub(HostResolverInterface::class);
     $resolver->method('resolve')->willReturn(['93.184.215.14']);
     $http = new OutboundHttp(new Client(['handler' => $stack]), $resolver, new Settings([]));
 
@@ -145,7 +145,7 @@ final class AuthorizationServerKeysTest extends UnitTestCase {
    * A trusted server.
    */
   private function server(?string $jwks = NULL): TrustedAuthorizationServerInterface {
-    $server = $this->createMock(TrustedAuthorizationServerInterface::class);
+    $server = $this->createStub(TrustedAuthorizationServerInterface::class);
     $server->method('id')->willReturn('test');
     $server->method('getIssuer')->willReturn(self::ISSUER);
     $server->method('getJwks')->willReturn($jwks);

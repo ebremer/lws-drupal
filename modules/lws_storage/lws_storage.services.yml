@@ -33,6 +33,7 @@ services:
       - '@lws_storage.resource_moves'
       - '@lws_storage.auxiliary_descriptions'
     tags:
+      - { name: event_subscriber }
       - { name: needs_destruction }
   Drupal\lws_storage\StorageManager: '@lws_storage.storage_manager'
 
@@ -91,3 +92,19 @@ services:
     arguments: ['@entity_type.manager']
     tags:
       - { name: paramconverter }
+
+  # The commands of Drupal's console, vendor/bin/dr: one tag for each.
+  Drupal\lws_storage\Command\LwsStorageCommands:
+    autowire: true
+    tags:
+      - { name: console.command, method: createStorage }
+      - { name: console.command, method: listStorages }
+      - { name: console.command, method: collectGarbage }
+      - { name: console.command, method: deleteStorage }
+
+  Drupal\lws_storage\Command\LwsPolicyCommands:
+    autowire: true
+    tags:
+      - { name: console.command, method: addPolicy }
+      - { name: console.command, method: listPolicies }
+      - { name: console.command, method: deletePolicy }

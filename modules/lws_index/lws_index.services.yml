@@ -41,3 +41,9 @@ services:
     arguments: ['@lws.url_generator']
     tags:
       - { name: lws.storage_service, priority: 40 }
+
+  # The commands of Drupal's console, vendor/bin/dr: one tag for each.
+  Drupal\lws_index\Command\LwsIndexCommands:
+    autowire: true
+    tags:
+      - { name: console.command, method: rebuild }

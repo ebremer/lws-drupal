@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\lws_agent_users;
 
 use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Messenger\MessengerInterface;
@@ -33,7 +32,7 @@ final class Pruner {
     private readonly TimeInterface $time,
     private readonly MessengerInterface $messenger,
     private readonly LoggerInterface $logger,
-    private readonly ?AccountCancellation $cancellation = NULL,
+    private readonly AccountCancellation $cancellation,
   ) {}
 
   /**
@@ -63,8 +62,9 @@ final class Pruner {
     // The messages the cancellation leaves are for nobody here: under
     // automated cron they would reach whoever's request ran it.
     $messages = $this->messenger->all();
+    // Each is cancelled in the batch that is processed below.
     foreach ($uids as $uid) {
-      $this->cancel((int) $uid);
+      $this->cancellation->cancel([], (int) $uid, 'user_cancel_reassign');
     }
     $batch = &batch_get();
     $batch['progressive'] = FALSE;
@@ -80,26 +80,6 @@ final class Pruner {
       '@days' => $days,
     ]);
     return count($uids);
-  }
-
-  /**
-   * Cancels an account, in the batch that is processed afterwards.
-   *
-   * Drupal 11.5 replaced user_cancel() with a service, which earlier versions
-   * do not have.
-   */
-  private function cancel(int $uid): void {
-    DeprecationHelper::backwardsCompatibleCall(
-      \Drupal::VERSION,
-      '11.5.0',
-      function () use ($uid): void {
-        $cancellation = $this->cancellation ?? throw new \LogicException('The account cancellation service of the user module is missing.');
-        $cancellation->cancel([], $uid, 'user_cancel_reassign');
-      },
-      static function () use ($uid): void {
-        user_cancel([], $uid, 'user_cancel_reassign');
-      },
-    );
   }
 
 }

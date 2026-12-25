@@ -36,7 +36,9 @@ use Drupal\lws_storage\Entity\LwsStorageInterface;
 use Drupal\lws_storage\Linkset\LinksetUpdate;
 use Drupal\lws_storage\Linkset\Linksets;
 use Drupal\lws_storage\Linkset\UserMetadata;
+use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface as SymfonyEventDispatcherInterface;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -65,7 +67,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * a concurrent one, on such a deadlock or a lock it waited too long for, the
  * operation runs again (transactional()).
  */
-final class StorageManager implements DestructableInterface {
+final class StorageManager implements EventSubscriberInterface, DestructableInterface {
 
   /**
    * The queue of files to delete once nothing uses them.
@@ -903,11 +905,22 @@ final class StorageManager implements DestructableInterface {
   }
 
   /**
+   * {@inheritdoc}
+   *
+   * @return array<string, array{string, int}>
+   *   The events and their listeners.
+   */
+  public static function getSubscribedEvents(): array {
+    // Drupal's console, dr, ends without ending the kernel. Before
+    // lws_projection's Projector (100) and lws_notify's Notifier (0).
+    return [ConsoleEvents::TERMINATE => ['dispatchCommitted', 200]];
+  }
+
+  /**
    * Dispatches the events of committed changes.
    *
-   * Never from the commit itself: a transaction commits in its destructor,
-   * where PHP before 8.4 lets no fiber switch, and loading an entity inside a
-   * fiber switches fibers.
+   * Never from the commit itself: a transaction may commit in its destructor,
+   * which is no place to load entities and run subscribers.
    */
   public function dispatchCommitted(): void {
     while ($this->committed !== []) {
@@ -1089,7 +1102,8 @@ final class StorageManager implements DestructableInterface {
    * Saves a permanent file entity for stored content.
    *
    * It is the current user's: anonymous for an agent, unless lws_agent_users
-   * makes the agent a user; the user for administration pages and Drush.
+   * makes the agent a user; the user for administration pages, and none for
+   * commands.
    */
   private function newFile(StoredContent $content, string $name, string $mediaType): FileInterface {
     $file = $this->entityTypeManager->getStorage('file')->create([

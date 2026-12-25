@@ -1,6 +1,6 @@
 # Drupal LWS: design
 
-Drupal 11 modules that make a Drupal site a **W3C Linked Web Storage (LWS) 1.0** server: a storage
+Drupal 12 modules that make a Drupal site a **W3C Linked Web Storage (LWS) 1.0** server: a storage
 (resource) server, an OAuth 2.0 authorization server for it, and the optional services the LWS
 specifications define around them.
 
@@ -9,7 +9,7 @@ specifications define around them.
 | **Status** | Draft for review. Nothing is implemented yet |
 | **Date** | 2026-10-07 |
 | **Spec baseline** | The specifications of **18 December 2026**, the text of `w3c/lws-protocol` @ `e72696c`: LWS Core's **W3C Working Draft of 18 December 2026** ([`WD-lws10-core-20261218`](https://www.w3.org/TR/2026/WD-lws10-core-20261218/), #317: services name the specifications they implement in `conformsTo`); the webhook notification suite of 18 December (#317: its URI); the LWS OAuth Profile of 15 December (#325: the realm of a `401`); the LWS ODRL Access Profile of 15 December (#324: a valid ODRL profile), with the LWS Access Requests and Grants; and the other companion drafts as they stood at that commit; see [§2](#2-specification-baseline) |
-| **Target platform** | Drupal `^11.3` (PHP 8.3+, Symfony 7). Avoids APIs deprecated for Drupal 12 |
+| **Target platform** | Drupal `^12` (PHP 8.5+, Symfony 8). Until 25 December 2026, Drupal `^11.3` (PHP 8.3+, Symfony 7) |
 | **How to review** | Decisions that need your sign-off are tagged **[D1]…[D15]** and gathered in [§13](#13-decisions-for-review). Open questions are in [§14](#14-open-questions) |
 
 ---
@@ -46,7 +46,7 @@ specifications define around them.
   - storage only, trusting an external authorization server;
   - authorization server only, issuing tokens for remote storages.
 - **Idiomatic Drupal.** The modules use entities (resource content is stored as managed `file`
-  entities), services, plugins, config, Views, Drush, the
+  entities), services, plugins, config, Views, console commands, the
   queue and the authentication-provider system. Site builders get an admin UI, and other modules
   get events and hooks to extend.
 - **Interoperability.** The server works with `ebremer/lws-client` (all languages), the Java
@@ -688,7 +688,7 @@ controls every storage, as a projection's does ([§5.8](#58-moving-resources)).
      `Last-Modified`: both would otherwise change with members the agent cannot see. Every
      listing sends `Vary: Accept, Authorization`.
 
-### 5.7 Admin UI, permissions, Drush
+### 5.7 Admin UI, permissions, commands
 
 - **Admin UI:**
   - `/admin/config/services/lws`: settings for the base URL, prefix and stream wrapper;
@@ -709,7 +709,7 @@ controls every storage, as a projection's does ([§5.8](#58-moving-resources)).
   | `administer lws storages` | All storages |
   | `create lws storage` | Creating a storage |
   | `manage own lws storages` | Storages whose `owner` is the user |
-- **Drush:**
+- **Commands,** of Drupal's console, `dr` (Drush's until Drupal 12):
   - `lws:storage:create <slug> --controller=<agent-uri>…`
   - `lws:storage:list`
   - `lws:storage:delete`
@@ -763,7 +763,7 @@ where they are: a moved resource is governed by the policies of where it is now 
 Privacy Considerations, "Moving Resources Between Containers"). The type index is keyed by
 resource ID and searches read paths live, so it follows. Types read from content are read again
 for the moved resource, not for what a moved container holds, whose content states them of
-itself as `<>` all the same (`drush lws:index:rebuild` reads them all again). A move announces
+itself as `<>` all the same (`dr lws:index:rebuild` reads them all again). A move announces
 one `moved` event, of the resource, with its context before and after; `lws_notify` sends a
 `Move` (`origin`, `target`) to subscribers who may read it where it is now and whose
 subscriptions covered it before or cover it now, and a `Delete` of the former URI to those who
@@ -915,7 +915,7 @@ of the token (Privacy Considerations).
   `settings.php` (`$settings['lws_authz_key_directory']`), outside the web root and the database.
   The Key module can supply them instead, if it is installed.
 - **Key ids.** `kid` is the RFC 7638 thumbprint.
-- **Rotation.** `drush lws:key:rotate` adds a key and makes it active. The JWKS keeps publishing
+- **Rotation.** `dr lws:key:rotate` adds a key and makes it active. The JWKS keeps publishing
   retired keys for at least the maximum token lifetime plus clock skew.
 
 ### 6.4 Authentication suites
@@ -1047,8 +1047,8 @@ under `/admin/content/lws/{storage}/access`:
 
 - a "Share" form (agent URI, actions, target URIs, kind, expiry, client): a URI that ends in a
   slash, a container's, is its asset collection, others a single resource, and a kind other than
-  "containers and data resources" a `type` refinement (`Permission::document()`), as Drush's
-  `lws:policy:add` does;
+  "containers and data resources" a `type` refinement (`Permission::document()`), as the
+  command `lws:policy:add` does;
 - a list of active grants and pending access requests, with Approve and Deny buttons. Approve
   creates an access grant.
 
@@ -2972,6 +2972,44 @@ answered with success and were not in the database.
   about once in 130 runs either way.
   Drupal 11.3 has the same cache classes as 11.4, and was not run: Composer refuses its releases, which
   all have security advisories.
+
+**After R7: Drupal 12, and no longer Drupal 11.** Drupal 12.0 came on 11 December 2026. 11.3 has had no
+support since that day, and 11.4 gets security fixes only until April 2027. The modules now ask for
+Drupal `^12` and PHP 8.5, and `64ca385` is the last version for Drupal 11.
+
+- **The commands are Drupal's.** Drush 15, the only Drush for Drupal 12, has no `drush` command and does
+  not find modules' Drush commands: it adds its own to Drupal's console, `dr`. The 30 commands are Symfony
+  commands now, in each module's `Command` namespace, with the names, arguments and options they had. Each
+  class has several, one per method; Drupal finds only classes that are one command by themselves, so the
+  modules' services tag each method `console.command`, and a test compares the tags with the attributes.
+- **What differs in them:** lists are tables, or `--format=csv` or `--format=json` with every field
+  (`ListFormat`), without Drush's other formats and its `--fields`; messages go to standard error, except
+  the answer of `lws:agent-users:find`, which is output now; `lws:storage:delete` deletes without being
+  asked only with `--yes`, and fails when it deletes nothing; a number that is none, such as
+  `--quota=1G`, is refused, and was cut off at its digits before.
+- **The end of a command:** `dr` ends without ending the kernel, so services with changes left to announce
+  are not destructed, as they were under Drush. Content saved by any command, cron's among them, would
+  have been projected and announced to nobody. `StorageManager`, `Projector` and `Notifier` therefore
+  also listen to the console's `TERMINATE` event, in the order they have at the end of a request.
+- **The database cache** hides deadlocks in Drupal 12 as in 11.5, so `ConflictAwareDatabaseBackend`
+  stays. Twelve writers for 25 seconds, on Drupal 12.0.1 and MariaDB 11.8.10: without it 9,533 operations
+  were reported as done and 1,315 of them were not in the database, one for each deadlock in the cache;
+  with it 6,539 were, and none was missing. Seven of the writers stopped early at a conflict that the
+  retries did not settle, as they should.
+- **Gone:** `Pruner`'s way for Drupal before 11.5 (`user_cancel()`).
+- **Tests:** Drupal's packages have no tests since 12.0, so CI's site has `drupal/core` from source.
+  PHPUnit 12 takes a mock without expectations for a mistake; those are stubs now. Drupal 12 needs
+  PostgreSQL 18, which CI has now.
+- **Left to do, before Drupal 13:** as above, transactions committed by going out of scope (also after
+  `commitOrRelease()`, Drupal runs what waits for a commit only once the transaction's object is gone);
+  and native return types for the methods that implement interfaces of Drupal, which Symfony's
+  `DebugClassLoader` asks for in the tests.
+- **Verified:** on Drupal 12.0.1 and PHP 8.5, phpcs and phpstan (level 8) are clean, and all 859 tests
+  pass with SQLite, MySQL 8.4, MariaDB 11.8 and PostgreSQL 18, but for the one or two that each skips as
+  another database's. The three tests of what a command changes fail without the `TERMINATE` listeners.
+  Touchstone gives a new site, and a site made on Drupal 11.5.1 and updated, what it gives Drupal
+  11.5.1: 271 of 291 tests passed, 1 failed (a SHOULD), 19 do not apply. Not seen running: the DDEV
+  setup, and CI on GitHub.
 
 ### Build order and milestones
 

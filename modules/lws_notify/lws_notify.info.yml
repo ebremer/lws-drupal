@@ -2,7 +2,7 @@ name: 'LWS Notifications'
 type: module
 description: 'Notifies subscribers of changes to W3C Linked Web Storage (LWS) storages: the notification service, with signed webhook deliveries.'
 package: 'Linked Web Storage'
-core_version_requirement: ^11.3
+core_version_requirement: ^12
 configure: lws_notify.settings
 dependencies:
   - lws:lws

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.3', '8.4']
+        php: ['8.5']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,7 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Build a Drupal 11 site around the module
+      - name: Build a Drupal 12 site around the module
         run: sh lws/.github/build-site.sh drupal lws
 
       - name: Coding standards
@@ -50,7 +50,7 @@ jobs:
   # deadlocks, collations, index prefixes and column sizes differ between them,
   # and SQLite has none of these.
   database:
-    name: PHP 8.4, ${{ matrix.name }}
+    name: PHP 8.5, ${{ matrix.name }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -70,8 +70,8 @@ jobs:
             health: healthcheck.sh --connect --innodb_initialized
             url: mysql://root:root@127.0.0.1:3306/lws_test
             prepare: mariadb -uroot -proot -e "SET GLOBAL transaction_isolation = 'READ-COMMITTED'"
-          - name: PostgreSQL 17
-            image: postgres:17
+          - name: PostgreSQL 18
+            image: postgres:18
             port: 5432
             health: pg_isready -h 127.0.0.1 -U postgres
             url: pgsql://postgres:root@127.0.0.1:5432/lws_test
@@ -99,7 +99,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           extensions: gd, pdo_mysql, pdo_pgsql
           coverage: none
           tools: composer:v2
@@ -111,7 +111,7 @@ jobs:
           PREPARE: ${{ matrix.prepare }}
         run: docker exec "$DB" sh -c "$PREPARE"
 
-      - name: Build a Drupal 11 site around the module
+      - name: Build a Drupal 12 site around the module
         run: sh lws/.github/build-site.sh drupal lws
 
       - name: Unit and kernel tests

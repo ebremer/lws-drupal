@@ -463,7 +463,7 @@ final class PolicyAccessTest extends LwsStorageKernelTestBase {
 
     // Administrators, and the owner with the permission to manage it.
     $account = function (int $uid, array $permissions): AccountInterface {
-      $account = $this->createMock(AccountInterface::class);
+      $account = $this->createStub(AccountInterface::class);
       $account->method('id')->willReturn($uid);
       $account->method('hasPermission')->willReturnCallback(static fn (string $permission): bool => in_array($permission, $permissions, TRUE));
       return $account;

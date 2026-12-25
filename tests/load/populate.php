@@ -4,7 +4,7 @@
  * @file
  * Makes a storage for the listing benchmark; see README.md.
  *
- * Run with drush php:script. The storage "perf" is controlled by
+ * Run with dr php:script. The storage "perf" is controlled by
  * https://id.example/perf; its container big/ holds 10,000 data resources,
  * alternately text/plain and application/json. https://id.example/viewer may
  * read the containers, and the text alone of the data resources.

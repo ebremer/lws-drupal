@@ -53,7 +53,7 @@ final class LwsNotifyRequirements {
       $requirements['lws_notify_inline'] = [
         'title' => $this->t('LWS notification delivery'),
         'value' => $this->t('At the end of each request, which PHP cannot finish early here'),
-        'description' => $this->t('PHP runs as @sapi, which sends a response without a body, such as a 204 to PUT or DELETE, only once PHP is done: such responses wait while their notifications are delivered, for up to @budget seconds. Run PHP-FPM, or deliver on cron only and run the delivery queue often (<code>drush queue:run lws_notify_delivery</code>).', [
+        'description' => $this->t('PHP runs as @sapi, which sends a response without a body, such as a 204 to PUT or DELETE, only once PHP is done: such responses wait while their notifications are delivered, for up to @budget seconds. Run PHP-FPM, or deliver on cron only and run the delivery queue often (<code>dr queue:run lws_notify_delivery</code>).', [
           '@sapi' => PHP_SAPI,
           '@budget' => (int) ($delivery['inline_budget'] ?? 10),
         ]),
@@ -95,7 +95,7 @@ final class LwsNotifyRequirements {
     return [
       'title' => $title,
       'value' => $active['kid'],
-      'description' => $this->t('Deliveries are signed with this key, which every storage description publishes. Rotate it with <code>drush lws:notify:key:rotate</code>.'),
+      'description' => $this->t('Deliveries are signed with this key, which every storage description publishes. Rotate it with <code>dr lws:notify:key:rotate</code>.'),
       'severity' => RequirementSeverity::OK,
     ];
   }

@@ -25,6 +25,7 @@ use Drupal\lws_storage\ResourceRepository;
 use Drupal\lws_storage\StorageManager;
 use Ebremer\Lws\ResourceType;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Serializer\SerializerInterface;
@@ -42,7 +43,7 @@ use Symfony\Component\Serializer\SerializerInterface;
  *
  * Entities saved or deleted are projected when the request ends, after the
  * response. A whole projection is synced in chunks through a queue, on cron,
- * or with Drush: when it is made or changed, and when the anonymous role
+ * or by a command: when it is made or changed, and when the anonymous role
  * changes. The writes pass the access decision by, as projected storages
  * are read-only to every agent (ReadOnlyProjections), and their files are
  * Anonymous's.
@@ -113,7 +114,11 @@ final class Projector implements EventSubscriberInterface, DestructableInterface
    */
   public static function getSubscribedEvents(): array {
     // Before lws_notify's Notifier sends what the request changed (0).
-    return [KernelEvents::TERMINATE => ['flush', 100]];
+    return [
+      KernelEvents::TERMINATE => ['flush', 100],
+      // Drupal's console, dr, ends without ending the kernel.
+      ConsoleEvents::TERMINATE => ['flush', 100],
+    ];
   }
 
   /**
@@ -171,7 +176,7 @@ final class Projector implements EventSubscriberInterface, DestructableInterface
         }
       }
       catch (\Throwable $e) {
-        $this->logger->error('@type @id was not projected: @message. drush lws:projection:sync mends it.', [
+        $this->logger->error('@type @id was not projected: @message. The command lws:projection:sync mends it.', [
           '@type' => $type,
           '@id' => $id,
           '@message' => $e->getMessage(),
@@ -183,7 +188,7 @@ final class Projector implements EventSubscriberInterface, DestructableInterface
   /**
    * {@inheritdoc}
    *
-   * For changes made where no response is sent, such as with Drush.
+   * For changes made where no response is sent, such as by a script.
    */
   public function destruct(): void {
     $this->flush();

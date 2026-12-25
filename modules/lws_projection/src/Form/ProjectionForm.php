@@ -178,7 +178,7 @@ final class ProjectionForm extends EntityForm {
     $status = parent::save($form, $form_state);
     $projection = $this->entity;
     assert($projection instanceof ProjectionInterface);
-    $this->messenger()->addStatus($this->t('Saved %label. Its storage, /lws/%slug/, is synced on cron, or now with <em>drush lws:projection:sync @id</em>.', [
+    $this->messenger()->addStatus($this->t('Saved %label. Its storage, /lws/%slug/, is synced on cron, or now with <em>dr lws:projection:sync @id</em>.', [
       '%label' => (string) $projection->label(),
       '%slug' => $projection->getSlug(),
       '@id' => (string) $projection->id(),

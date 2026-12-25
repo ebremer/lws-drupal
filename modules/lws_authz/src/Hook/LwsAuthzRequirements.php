@@ -156,7 +156,7 @@ final class LwsAuthzRequirements {
       return [
         'title' => $title,
         'value' => $this->t('Signing key @kid unreadable', $arguments),
-        'description' => $this->t("The web server cannot read the active signing key in @directory, so no access tokens can be issued. Was it made by another user? Run <code>drush lws:key:rotate</code> as the web server's user.", $arguments),
+        'description' => $this->t("The web server cannot read the active signing key in @directory, so no access tokens can be issued. Was it made by another user? Run <code>dr lws:key:rotate</code> as the web server's user.", $arguments),
         'severity' => RequirementSeverity::Error,
       ];
     }

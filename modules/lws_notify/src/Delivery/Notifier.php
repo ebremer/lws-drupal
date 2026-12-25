@@ -20,6 +20,7 @@ use Drupal\lws_storage\LwsResourceEvent;
 use Ebremer\Lws\ActivityType;
 use Ebremer\Lws\ResourceType;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -76,6 +77,8 @@ final class Notifier implements EventSubscriberInterface, DestructableInterface 
       AccessRecordEvent::CREATED => 'onAccessRecord',
       AccessRecordEvent::DELETED => 'onAccessRecord',
       KernelEvents::TERMINATE => 'flush',
+      // Drupal's console, dr, ends without ending the kernel.
+      ConsoleEvents::TERMINATE => 'flush',
     ];
   }
 
@@ -200,8 +203,7 @@ final class Notifier implements EventSubscriberInterface, DestructableInterface 
   /**
    * {@inheritdoc}
    *
-   * Outside a web request, as in Drush, the kernel ends without a terminate
-   * event.
+   * Outside a web request, the kernel may end without a terminate event.
    */
   public function destruct(): void {
     $this->flush();

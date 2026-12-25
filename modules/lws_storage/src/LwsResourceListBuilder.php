@@ -50,7 +50,7 @@ final class LwsResourceListBuilder extends EntityListBuilder {
    * @return array<string, array<string, mixed>>
    *   The operations.
    */
-  protected function getDefaultOperations(EntityInterface $entity, ?CacheableMetadata $cacheability = NULL): array {
+  protected function getDefaultOperations(EntityInterface $entity, CacheableMetadata $cacheability): array {
     $operations = [];
     $file = $entity instanceof LwsResourceInterface ? $entity->getContentFile() : NULL;
     if ($file === NULL || !$this->currentUser->hasPermission('administer lws storages')) {
